@@ -2747,6 +2747,9 @@ html.reduced-motion .aquarium-page .aquarium-hide-button {
 }
 
 .feeding-controls {
+    --feeding-bag-size: clamp(150px, min(34vw, 42vh), 430px);
+    --feeding-picker-gap: 12px;
+    --feeding-controls-visible: clamp(180px, 38vh, 290px);
     position: fixed;
     z-index: 32;
     bottom: 0;
@@ -2765,13 +2768,13 @@ html.reduced-motion .aquarium-page .aquarium-hide-button {
 }
 
 .feeding-controls.is-visible {
-    transform: translateY(calc(100% - 290px));
+    transform: translateY(calc(100% - var(--feeding-controls-visible)));
 }
 
 .feeding-bag-button {
     display: block;
-    width: clamp(260px, 34vw, 430px);
-    height: clamp(260px, 34vw, 430px);
+    width: var(--feeding-bag-size);
+    height: var(--feeding-bag-size);
     flex: 0 0 auto;
     padding: 0;
     border: 0;
@@ -2803,10 +2806,10 @@ html.reduced-motion .aquarium-page .aquarium-hide-button {
     position: absolute;
     top: auto;
     bottom: calc(100% - 90px);
-    left: calc(100% + 12px);
+    left: calc(var(--feeding-bag-size) + var(--feeding-picker-gap));
     display: grid;
-    width: min(250px, calc(100vw - 270px));
-    min-width: 150px;
+    width: min(250px, calc(100vw - var(--feeding-bag-size) - var(--feeding-picker-gap) - 16px));
+    min-width: 0;
     gap: 8px;
     padding: 10px;
     border: 2px solid rgba(201, 248, 255, .86);
@@ -2921,6 +2924,7 @@ html.reduced-motion .fish-love-heart {
 
 @media (max-width: 560px) {
     .feeding-controls {
+        --feeding-picker-gap: 8px;
         gap: 8px;
     }
 
@@ -2947,16 +2951,6 @@ html.reduced-motion .fish-love-heart {
         width: min(100%, clamp(30px, 8vw, 48px));
     }
 
-    .feeding-bag-button {
-        width: clamp(150px, 42vw, 220px);
-        height: clamp(150px, 42vw, 220px);
-    }
-
-    .feeding-pellet-picker {
-        left: calc(100% + 8px);
-        width: min(250px, calc(100vw - 174px));
-        min-width: 0;
-    }
 }
 
 .fish-preview, .item-preview {

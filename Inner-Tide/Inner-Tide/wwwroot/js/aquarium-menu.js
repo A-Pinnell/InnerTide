@@ -1074,6 +1074,43 @@ if (document.body.classList.contains("aquarium-page")) {
     let lastPointerX = 0;
     let lastPointerY = 0;
     let hideModeClockInterval;
+    let feedingControlsTransitionId = 0;
+    let feedingControlsExitTimeout = 0;
+
+    function showFeedingControls() {
+        if (!feedingControls) return;
+
+        const transitionId = ++feedingControlsTransitionId;
+        window.clearTimeout(feedingControlsExitTimeout);
+        feedingControlsExitTimeout = 0;
+        feedingControls.hidden = false;
+        window.requestAnimationFrame(() => {
+            if (transitionId === feedingControlsTransitionId
+                && document.body.classList.contains("aquarium-feeding-mode")) {
+                feedingControls.classList.add("is-visible");
+            }
+        });
+    }
+
+    function hideFeedingControls() {
+        if (!feedingControls) return;
+
+        const transitionId = ++feedingControlsTransitionId;
+        window.clearTimeout(feedingControlsExitTimeout);
+        feedingControlsExitTimeout = 0;
+        feedingControls.classList.remove("is-visible");
+        if (isReducedMotionEnabled()) {
+            feedingControls.hidden = true;
+            return;
+        }
+
+        feedingControlsExitTimeout = window.setTimeout(() => {
+            if (transitionId !== feedingControlsTransitionId
+                || document.body.classList.contains("aquarium-feeding-mode")) return;
+            feedingControls.hidden = true;
+            feedingControlsExitTimeout = 0;
+        }, 650);
+    }
 
     const updateHideModeClock = () => {
         const now = new Date();
@@ -1106,10 +1143,7 @@ if (document.body.classList.contains("aquarium-page")) {
         dropFeedingPellet = null;
         if (heldPelletPreview) heldPelletPreview.hidden = true;
         if (feedingPelletPicker) feedingPelletPicker.hidden = true;
-        if (feedingControls) {
-            feedingControls.hidden = true;
-            feedingControls.classList.remove("is-visible");
-        }
+        hideFeedingControls();
         if (hideExitButton) {
             hideExitButton.hidden = true;
             const icon = hideExitButton.querySelector(".aquarium-icon-frame img");
@@ -1251,8 +1285,7 @@ if (document.body.classList.contains("aquarium-page")) {
             const icon = hideExitButton.querySelector(".aquarium-icon-frame img");
             if (icon) icon.src = "../img/close_icon.png";
             hideExitButton.querySelector(".aquarium-menu-label").textContent = "";
-            feedingControls.hidden = false;
-            window.requestAnimationFrame(() => feedingControls.classList.add("is-visible"));
+            showFeedingControls();
         });
     }
 

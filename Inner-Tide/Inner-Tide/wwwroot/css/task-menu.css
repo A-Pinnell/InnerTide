@@ -1776,7 +1776,7 @@ html.task-menu-return.task-menu-ready .aquarium-tab {
 }
 
 .aquarium-transition .aquarium-tab {
-    z-index: 1001;
+    z-index: 10000;
     right: 0;
     width: 100%;
     border-radius: 0;
@@ -1824,7 +1824,7 @@ html.task-menu-return .game-shell {
 }
 
 .task-menu-transition .task-tab {
-    z-index: 1001;
+    z-index: 10000;
     left: 0;
     width: 100%;
     border-radius: 0;
