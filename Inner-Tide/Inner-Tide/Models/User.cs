@@ -49,5 +49,19 @@ namespace Inner_Tide.Models {
         [Required]
         public int AquariumCount { get; set; }
 
+        [StringLength(16)]
+        public string? ProfileAvatarType { get; set; }
+
+        [StringLength(128)]
+        public string? ProfileAvatarItemId { get; set; }
+
+        [StringLength(2048)]
+        public string? ProfileAvatarSprite { get; set; }
+
+        [StringLength(256)]
+        public string? ProfileAvatarName { get; set; }
+
+        [StringLength(7)]
+        public string? ProfileAvatarColor { get; set; }
     }
 }

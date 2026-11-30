@@ -9,8 +9,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
+using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -50,7 +52,12 @@ namespace Inner_TideMVCTest {
 
             _userManagerMock.Setup(x => x.GetUserAsync(It.IsAny<ClaimsPrincipal>())).ReturnsAsync(testUser);
 
-            controller = new UsersController(_signInManagerMock.Object, _userManagerMock.Object, _context);
+            controller = new UsersController(
+                _signInManagerMock.Object,
+                _userManagerMock.Object,
+                _context,
+                new HttpClient(new StubProfileAvatarHttpMessageHandler()),
+                NullLogger<UsersController>.Instance);
 
             controller.ControllerContext = new ControllerContext {
                 HttpContext = new DefaultHttpContext {
@@ -151,6 +158,60 @@ namespace Inner_TideMVCTest {
             Assert.AreEqual(0, await _context.Aquariums.CountAsync(aquarium => aquarium.UserId == "1"));
             Assert.AreEqual(1, await _context.Aquariums.CountAsync(aquarium => aquarium.UserId == "another-user"));
             _userManagerMock.Verify(manager => manager.DeleteAsync(It.IsAny<User>()), Times.Once);
+        }
+
+        [TestMethod]
+        public async System.Threading.Tasks.Task ProfileAvatarCannotUseFishOwnedByAnotherUser() {
+            _context.UserFish.Add(new UserFish {
+                UserId = "another-user",
+                FishId = "fish-not-owned",
+                IsInAquarium = false,
+                xCord = 0,
+                yCord = 0,
+                HasViewedInfo = false
+            });
+            await _context.SaveChangesAsync();
+
+            var result = await controller.UpdateProfileAvatar(new ProfileAvatarViewModel {
+                ItemType = "fish",
+                ItemId = "fish-not-owned",
+                BackgroundColor = "#33aacc"
+            });
+
+            Assert.IsInstanceOfType(result, typeof(NotFoundObjectResult));
+        }
+
+        [TestMethod]
+        public async System.Threading.Tasks.Task ProfileAvatarSavesOwnedFishAndDarkensItsBackgroundColor() {
+            _context.UserFish.Add(new UserFish {
+                UserId = "1",
+                FishId = "owned-fish",
+                IsInAquarium = false,
+                xCord = 0,
+                yCord = 0,
+                HasViewedInfo = false
+            });
+            await _context.SaveChangesAsync();
+
+            User? updatedUser = null;
+            _userManagerMock
+                .Setup(manager => manager.UpdateAsync(It.IsAny<User>()))
+                .Callback<User>(user => updatedUser = user)
+                .ReturnsAsync(IdentityResult.Success);
+
+            var result = (JsonResult)await controller.UpdateProfileAvatar(new ProfileAvatarViewModel {
+                ItemType = "fish",
+                ItemId = "owned-fish",
+                BackgroundColor = "#336699"
+            });
+
+            using var json = JsonDocument.Parse(JsonSerializer.Serialize(result.Value));
+            Assert.AreEqual("fish", json.RootElement.GetProperty("type").GetString());
+            Assert.AreEqual("/assets/avatar-fish.webp", json.RootElement.GetProperty("sprite").GetString());
+            Assert.AreEqual("#336699", json.RootElement.GetProperty("color").GetString());
+            Assert.AreEqual("#1C3854", json.RootElement.GetProperty("darkenedColor").GetString());
+            Assert.AreEqual("owned-fish", updatedUser?.ProfileAvatarItemId);
+            Assert.AreEqual("Clownfish", updatedUser?.ProfileAvatarName);
         }
 
         #endregion
@@ -537,5 +598,17 @@ namespace Inner_TideMVCTest {
         }
         #endregion
 
+        private sealed class StubProfileAvatarHttpMessageHandler : HttpMessageHandler {
+            protected override System.Threading.Tasks.Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request,
+                CancellationToken cancellationToken) {
+                return System.Threading.Tasks.Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
+                    Content = new StringContent(
+                        """{"_id":"owned-fish","Sprite":"/assets/avatar-fish.webp","Species":"Clownfish","Description":"","Price":0,"Height":1,"Width":1,"FunFacts":[]}""",
+                        Encoding.UTF8,
+                        "application/json")
+                });
+            }
+        }
     }
 }
