@@ -1074,6 +1074,7 @@ if (document.body.classList.contains("aquarium-page")) {
     let lastPointerX = 0;
     let lastPointerY = 0;
     let hideModeClockInterval;
+    let restoreAndroidFullscreenAfterHide = false;
     let feedingControlsTransitionId = 0;
     let feedingControlsExitTimeout = 0;
 
@@ -1115,11 +1116,18 @@ if (document.body.classList.contains("aquarium-page")) {
     const updateHideModeClock = () => {
         const now = new Date();
         hideModeTime.dateTime = now.toISOString();
-        hideModeTime.textContent = new Intl.DateTimeFormat(undefined, {
+        const timeParts = new Intl.DateTimeFormat(undefined, {
             hour: "numeric",
             minute: "2-digit",
             second: "2-digit"
-        }).format(now);
+        }).formatToParts(now);
+        hideModeTime.replaceChildren(...timeParts.map(part => {
+            if (part.type !== "dayPeriod") return document.createTextNode(part.value);
+            const period = document.createElement("span");
+            period.className = "hide-mode-clock-period";
+            period.textContent = part.value;
+            return period;
+        }));
         hideModeDate.textContent = new Intl.DateTimeFormat(undefined, {
             weekday: "long",
             month: "long",
@@ -1252,6 +1260,16 @@ if (document.body.classList.contains("aquarium-page")) {
                 return;
             }
 
+            if (/Android/i.test(navigator.userAgent)
+                && document.fullscreenElement
+                && typeof document.exitFullscreen === "function"
+                && typeof document.documentElement.requestFullscreen === "function") {
+                restoreAndroidFullscreenAfterHide = true;
+                document.exitFullscreen().catch(error => {
+                    restoreAndroidFullscreenAfterHide = false;
+                    console.error("Could not exit fullscreen to show the Android status bar.", error);
+                });
+            }
             updateHideModeClock();
             hideModeClockInterval = window.setInterval(updateHideModeClock, 1000);
             hideExitButton.hidden = false;
@@ -1270,6 +1288,12 @@ if (document.body.classList.contains("aquarium-page")) {
             }
             window.clearInterval(hideModeClockInterval);
             document.body.classList.remove("aquarium-hide-mode");
+            if (restoreAndroidFullscreenAfterHide) {
+                restoreAndroidFullscreenAfterHide = false;
+                document.documentElement.requestFullscreen().catch(error => {
+                    console.error("Could not restore fullscreen after hide mode.", error);
+                });
+            }
             hideButton.focus({ preventScroll: true });
             window.setTimeout(() => {
                 hideExitButton.hidden = true;

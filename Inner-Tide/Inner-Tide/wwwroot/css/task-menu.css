@@ -1898,6 +1898,7 @@ html.task-menu-return .game-shell {
     }
 
     .aquarium-page .task-tab span {
+        font-size: clamp(2rem, 8vh, 6rem);
         white-space: nowrap;
         transform: rotate(-180deg);
     }
@@ -1905,6 +1906,7 @@ html.task-menu-return .game-shell {
     .aquarium-page .task-tab b {
         z-index: 2;
         color: inherit;
+        font-size: clamp(2rem, 6vh, 4.375rem);
     }
 
 .elements-tab {

@@ -2330,7 +2330,7 @@ object-fit: cover;
 
 .editor-item-slot {
     display: grid;
-    width: min(86%, 5vw, 92px);
+    width: min(86%, clamp(48px, 5vw, 92px));
     aspect-ratio: 1;
     flex: 0 0 auto;
     place-items: center;
@@ -2377,7 +2377,7 @@ object-fit: cover;
 
 .editor-layer-more {
     display: grid;
-    width: min(86%, 5vw, 92px);
+    width: min(86%, clamp(48px, 5vw, 92px));
     aspect-ratio: 1;
     flex: 0 0 auto;
     place-items: center;
@@ -2660,6 +2660,10 @@ html.reduced-motion .aquarium-page .aquarium-hide-button {
     text-shadow: 0 1px 4px rgba(0, 27, 44, .9);
 }
 
+.hide-mode-clock .hide-mode-clock-period {
+    font-family: "Neuropolx", sans-serif;
+}
+
 .aquarium-page.aquarium-hide-mode .hide-mode-clock {
     opacity: 1;
     transform: translateY(0);
@@ -2749,7 +2753,7 @@ html.reduced-motion .aquarium-page .aquarium-hide-button {
 .feeding-controls {
     --feeding-bag-size: clamp(150px, min(34vw, 42vh), 430px);
     --feeding-picker-gap: 12px;
-    --feeding-controls-visible: clamp(180px, 38vh, 290px);
+    --feeding-controls-visible: clamp(110px, min(23vw, 32vh), 290px);
     position: fixed;
     z-index: 32;
     bottom: 0;
@@ -2948,7 +2952,7 @@ html.reduced-motion .fish-love-heart {
 
     .editor-item-slot,
     .editor-layer-more {
-        width: min(100%, clamp(30px, 8vw, 48px));
+        width: min(100%, clamp(40px, 7vh, 52px));
     }
 
 }
