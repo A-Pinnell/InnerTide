@@ -1,12 +1,10 @@
 ﻿using Azure.Identity;
 using Inner_Tide.Data;
 using Inner_Tide.Models;
-using Inner_Tide.Services;
 using Inner_Tide.ViewModels;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Net.Http.Json;
 using System.Text.Json;
 using static System.Runtime.InteropServices.JavaScript.JSType;
 
@@ -18,23 +16,14 @@ namespace Inner_Tide.Controllers {
     public class UsersController : Controller {
         private readonly SignInManager<User> signInManager;
         private readonly UserManager<User> userManager;
-        private readonly HttpClient _httpClient;
-        private readonly ILogger<UsersController> _logger;
 
         // Shared db connection obj
         ApplicationDbContext _context;
 
-        public UsersController(
-            SignInManager<User> signInManager,
-            UserManager<User> userManager,
-            ApplicationDbContext context,
-            HttpClient httpClient,
-            ILogger<UsersController> logger) {
+        public UsersController(SignInManager<User> signInManager, UserManager<User> userManager, ApplicationDbContext context) {
             this.signInManager = signInManager;
             this.userManager = userManager;
             _context = context;
-            _httpClient = httpClient;
-            _logger = logger;
         }
 
         public IActionResult Index() {
@@ -627,166 +616,6 @@ namespace Inner_Tide.Controllers {
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetProfileAvatarOptions() {
-            var user = await userManager.GetUserAsync(User);
-            if (user == null) {
-                return Unauthorized();
-            }
-
-            var ownedFishIds = await _context.UserFish
-                .AsNoTracking()
-                .Where(fish => fish.UserId == user.Id)
-                .Select(fish => fish.FishId)
-                .Distinct()
-                .ToListAsync();
-            var ownedItemIds = await _context.UserItems
-                .AsNoTracking()
-                .Where(item => item.UserId == user.Id)
-                .Select(item => item.ItemId)
-                .Distinct()
-                .ToListAsync();
-
-            if (ownedFishIds.Count == 0 && ownedItemIds.Count == 0) {
-                return Json(Array.Empty<object>());
-            }
-
-            try {
-                var options = new List<ProfileAvatarOptionViewModel>();
-                if (ownedFishIds.Count > 0) {
-                    var fishCatalog = await GetCatalogListAsync<Fish>("fish");
-                    options.AddRange(fishCatalog
-                        .Where(fish => ownedFishIds.Contains(fish.FishId))
-                        .Select(fish => new ProfileAvatarOptionViewModel {
-                            Type = "fish",
-                            ItemId = fish.FishId,
-                            Name = fish.Species,
-                            Sprite = fish.Sprite
-                        }));
-                }
-
-                if (ownedItemIds.Count > 0) {
-                    var itemCatalog = await GetCatalogListAsync<Item>("item");
-                    options.AddRange(itemCatalog
-                        .Where(item => ownedItemIds.Contains(item.ItemId))
-                        .Select(item => new ProfileAvatarOptionViewModel {
-                            Type = "object",
-                            ItemId = item.ItemId,
-                            Name = item.Name,
-                            Sprite = item.Sprite
-                        }));
-                }
-
-                return Json(options.OrderBy(option => option.Name, StringComparer.OrdinalIgnoreCase));
-            } catch (Exception ex) {
-                _logger.LogError(ex, "Could not load profile avatar options for user {UserId}.", user.Id);
-                return StatusCode(StatusCodes.Status502BadGateway, "Could not load your unlocked fish and objects.");
-            }
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> UpdateProfileAvatar([FromForm] ProfileAvatarViewModel model) {
-            var user = await userManager.GetUserAsync(User);
-            if (user == null) {
-                return Unauthorized();
-            }
-
-            var itemType = model.ItemType?.Trim().ToLowerInvariant();
-            var itemId = model.ItemId?.Trim();
-            if (string.IsNullOrEmpty(itemType) && string.IsNullOrEmpty(itemId)) {
-                user.ProfileAvatarType = null;
-                user.ProfileAvatarItemId = null;
-                user.ProfileAvatarSprite = null;
-                user.ProfileAvatarName = null;
-                user.ProfileAvatarColor = null;
-                return await SaveProfileAvatarAsync(user);
-            }
-
-            if (itemType is not ("fish" or "object")
-                || string.IsNullOrWhiteSpace(itemId)
-                || itemId.Length > 128
-                || !ProfileAvatarColors.IsValidHexColor(model.BackgroundColor)) {
-                return BadRequest("Choose an unlocked fish or object and a valid background color.");
-            }
-
-            var isOwned = itemType == "fish"
-                ? await _context.UserFish.AnyAsync(fish => fish.UserId == user.Id && fish.FishId == itemId)
-                : await _context.UserItems.AnyAsync(item => item.UserId == user.Id && item.ItemId == itemId);
-            if (!isOwned) {
-                return NotFound("That fish or object is not in your collection.");
-            }
-
-            try {
-                string sprite;
-                string name;
-                if (itemType == "fish") {
-                    var fish = await GetCatalogItemAsync<Fish>("fish", itemId);
-                    if (fish == null || string.IsNullOrWhiteSpace(fish.Sprite) || string.IsNullOrWhiteSpace(fish.Species)) {
-                        return NotFound("That fish is no longer available.");
-                    }
-
-                    sprite = fish.Sprite;
-                    name = fish.Species;
-                } else {
-                    var item = await GetCatalogItemAsync<Item>("item", itemId);
-                    if (item == null || string.IsNullOrWhiteSpace(item.Sprite) || string.IsNullOrWhiteSpace(item.Name)) {
-                        return NotFound("That object is no longer available.");
-                    }
-
-                    sprite = item.Sprite;
-                    name = item.Name;
-                }
-
-                user.ProfileAvatarType = itemType;
-                user.ProfileAvatarItemId = itemId;
-                user.ProfileAvatarSprite = sprite;
-                user.ProfileAvatarName = name;
-                user.ProfileAvatarColor = model.BackgroundColor!.ToUpperInvariant();
-                return await SaveProfileAvatarAsync(user);
-            } catch (Exception ex) {
-                _logger.LogError(ex, "Could not update the profile avatar for user {UserId}.", user.Id);
-                return StatusCode(StatusCodes.Status502BadGateway, "Could not verify the selected fish or object.");
-            }
-        }
-
-        private async Task<IActionResult> SaveProfileAvatarAsync(User user) {
-            var updateResult = await userManager.UpdateAsync(user);
-            if (!updateResult.Succeeded) {
-                return Conflict(string.Join(" ", updateResult.Errors.Select(error => error.Description)));
-            }
-
-            var sprite = user.ProfileAvatarSprite ?? Url.Content("~/img/placeholder.webp");
-            var color = user.ProfileAvatarColor;
-            return Json(new {
-                success = true,
-                type = user.ProfileAvatarType,
-                itemId = user.ProfileAvatarItemId,
-                sprite,
-                name = user.ProfileAvatarName ?? "Default profile image",
-                color,
-                darkenedColor = color == null ? null : ProfileAvatarColors.Darken(color)
-            });
-        }
-
-        private async Task<List<T>> GetCatalogListAsync<T>(string collection) {
-            using var response = await _httpClient.GetAsync($"https://innertideapi.vercel.app/api/v1/{collection}");
-            response.EnsureSuccessStatusCode();
-            return await response.Content.ReadFromJsonAsync<List<T>>()
-                ?? throw new JsonException($"The {collection} catalog returned no data.");
-        }
-
-        private async Task<T?> GetCatalogItemAsync<T>(string collection, string itemId) where T : class {
-            using var response = await _httpClient.GetAsync(
-                $"https://innertideapi.vercel.app/api/v1/{collection}/{Uri.EscapeDataString(itemId)}");
-            if (response.StatusCode == System.Net.HttpStatusCode.NotFound) {
-                return null;
-            }
-
-            response.EnsureSuccessStatusCode();
-            return await response.Content.ReadFromJsonAsync<T>();
-        }
-
-        [HttpGet]
         public async Task<IActionResult> ExportUserData() {
             if (User.Identity?.IsAuthenticated != true) {
                 return Unauthorized();
@@ -815,12 +644,7 @@ namespace Inner_Tide.Controllers {
                     user.WeeklyTaskRegenerationCount,
                     user.WeeklyLastFreeTaskRefreshAt,
                     user.MonthlyTaskRegenerationCount,
-                    user.MonthlyLastFreeTaskRefreshAt,
-                    user.ProfileAvatarType,
-                    user.ProfileAvatarItemId,
-                    user.ProfileAvatarSprite,
-                    user.ProfileAvatarName,
-                    user.ProfileAvatarColor
+                    user.MonthlyLastFreeTaskRefreshAt
                 },
                 journals = await _context.Journals
                     .AsNoTracking()
@@ -981,11 +805,6 @@ namespace Inner_Tide.Controllers {
             user.DailyTaskRegenerationCount = 0;
             user.WeeklyTaskRegenerationCount = 0;
             user.MonthlyTaskRegenerationCount = 0;
-            user.ProfileAvatarType = null;
-            user.ProfileAvatarItemId = null;
-            user.ProfileAvatarSprite = null;
-            user.ProfileAvatarName = null;
-            user.ProfileAvatarColor = null;
             user.DailyLastFreeTaskRefreshAt = null;
             user.WeeklyLastFreeTaskRefreshAt = null;
             user.MonthlyLastFreeTaskRefreshAt = null;

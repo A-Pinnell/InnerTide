@@ -1,5 +1,4 @@
 ﻿@using Inner_Tide.Models
-@using Inner_Tide.Services
 @using Microsoft.AspNetCore.Identity
 @inject UserManager<User> UserManager
 
@@ -21,12 +20,6 @@
     var currentXP = 0;
     var experienceForNextLevel = 100;
     var email = "";
-    var profileAvatarType = "";
-    var profileAvatarItemId = "";
-    var profileAvatarSprite = Url.Content("~/img/placeholder.webp");
-    var profileAvatarName = "Default profile image";
-    var profileAvatarColor = "#e9ffff";
-    var profileAvatarDarkColor = "#4c9bb9";
     var accountSettingsMessage = TempData["AccountSettingsMessage"] as string;
     var accountSettingsMessageType = TempData["AccountSettingsMessageType"] as string ?? "error";
 
@@ -40,15 +33,6 @@
             experienceForNextLevel = currentUser.XPForNextLevel;
             userName = currentUser.UserName ?? userName;
             email = currentUser.Email ?? "";
-            profileAvatarType = currentUser.ProfileAvatarType ?? "";
-            profileAvatarItemId = currentUser.ProfileAvatarItemId ?? "";
-            profileAvatarSprite = currentUser.ProfileAvatarSprite ?? profileAvatarSprite;
-            profileAvatarName = currentUser.ProfileAvatarName ?? profileAvatarName;
-            if (currentUser.ProfileAvatarColor is { } savedColor
-                && ProfileAvatarColors.IsValidHexColor(savedColor)) {
-                profileAvatarColor = savedColor;
-                profileAvatarDarkColor = ProfileAvatarColors.Darken(savedColor);
-            }
         }
     } else {
         coinCount = 0;
@@ -87,9 +71,8 @@
                     <strong class="xp-track-level">LEVEL @currentLevel</strong>
                 </div>
             </div>
-            <button class="avatar @(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : "has-custom-image")" type="button"
-                    style="--profile-avatar-color: @profileAvatarColor; --profile-avatar-color-dark: @profileAvatarDarkColor;">
-                <img src="@profileAvatarSprite" alt="@(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : $"Profile image: {profileAvatarName}")">
+            <button class="avatar" type="button">
+                <img src="img/placeholder.webp" alt="">
                 <span class="player-level" data-level="@currentLevel" style="--level-progress: @experienceProgress%">LEVEL @currentLevel</span>
             </button>
             <div class="coin-counter" id="coinCounterTask">
@@ -199,22 +182,6 @@
             </details>
             <details class="account-settings">
                 <summary>Account Settings</summary>
-                <div class="account-avatar-setting">
-                    <span>Profile image</span>
-                    <button class="account-profile-avatar @(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : "has-custom-image")"
-                            id="accountProfileAvatarPreview"
-                            type="button"
-                            aria-label="Choose profile image"
-                            data-avatar-type="@profileAvatarType"
-                            data-avatar-item-id="@profileAvatarItemId"
-                            data-avatar-name="@profileAvatarName"
-                            data-avatar-sprite="@profileAvatarSprite"
-                            data-avatar-color="@(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : profileAvatarColor)"
-                            style="--profile-avatar-color: @profileAvatarColor; --profile-avatar-color-dark: @profileAvatarDarkColor;">
-                        <img src="@profileAvatarSprite" alt="">
-                    </button>
-                    <small>Click your image to choose an unlocked fish or object and a background color.</small>
-                </div>
                 <form asp-controller="Users" asp-action="UpdateAccountSettings" method="post">
                     <label>
                         <span>Username</span>
@@ -256,33 +223,6 @@
                 </div>
             </details>
         </section>
-        <dialog class="profile-avatar-dialog" id="profileAvatarDialog" aria-labelledby="profileAvatarHeading">
-            <form id="profileAvatarForm"
-                  asp-controller="Users"
-                  asp-action="UpdateProfileAvatar"
-                  data-options-url="@Url.Action("GetProfileAvatarOptions", "Users")"
-                  method="post">
-                @Html.AntiForgeryToken()
-                <header class="profile-avatar-dialog-header">
-                    <h2 id="profileAvatarHeading">Choose a profile image</h2>
-                    <button id="profileAvatarClose" type="button" aria-label="Close profile image picker">×</button>
-                </header>
-                <div class="profile-avatar-dialog-preview" id="profileAvatarDialogPreview">
-                    <img id="profileAvatarDialogImage" src="@profileAvatarSprite" alt="">
-                </div>
-                <label class="profile-avatar-color-control" for="profileAvatarColor">
-                    Background color
-                    <input id="profileAvatarColor" type="color" value="@profileAvatarColor">
-                </label>
-                <p class="profile-avatar-dialog-hint">The second gradient color is darkened automatically.</p>
-                <div class="profile-avatar-options" id="profileAvatarOptions" aria-label="Unlocked fish and objects"></div>
-                <p class="profile-avatar-status" id="profileAvatarStatus" role="status" aria-live="polite"></p>
-                <footer class="profile-avatar-dialog-actions">
-                    <button class="options-back" id="profileAvatarReset" type="button">Choose default image</button>
-                    <button class="options-back" id="profileAvatarSave" type="button">Save profile image</button>
-                </footer>
-            </form>
-        </dialog>
 
         <section class="options-panel credits-panel" id="creditsPanel" inert hidden>
             <button class="options-panel-close" id="creditsCloseButton" type="button">
