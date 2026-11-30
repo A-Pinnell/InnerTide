@@ -90,10 +90,10 @@ html.mobile-letterboxed body.aquarium-page #aquarium {
     height: 100%;
 }
 
-html.mobile-letterboxed:not(.mobile-device) body.task-menu-page .game-shell,
-html.mobile-letterboxed:not(.mobile-device) body.quiz-menu-page .quiz-page,
-html.mobile-letterboxed:not(.mobile-device) body.question-page .question-screen,
-html.mobile-letterboxed:not(.mobile-device) body.aquarium-page > main {
+html.mobile-letterboxed body.task-menu-page .game-shell,
+html.mobile-letterboxed body.quiz-menu-page .quiz-page,
+html.mobile-letterboxed body.question-page .question-screen,
+html.mobile-letterboxed body.aquarium-page > main {
     scale: var(--letterbox-scale);
 }
 
@@ -210,8 +210,23 @@ body.aquarium-page.journal-aquarium-returning {
 
 html.journal-aquarium-transition-pending:has(body.aquarium-page) #journalButton,
 body.aquarium-page.journal-button-offset #journalButton {
-    transform: translate(-50%, calc(100% + 215px));
+    transform: translate(-50%, calc(100% + 14.6296vh + var(--journal-header-title-top)));
     transition: none;
+}
+
+body.aquarium-page.journal-button-offset #journalButton .journalText,
+body.aquarium-page.aquarium-journal-exiting #journalButton .journalText {
+    color: #edffff;
+    font-family: "Ipanema", "Neuropolx", sans-serif;
+    font-size: var(--journal-header-title-size);
+    font-weight: 700;
+    line-height: 1.1;
+    text-shadow: 1px 2px 1px rgba(75, 101, 167, .35);
+}
+
+body.aquarium-page.journal-button-offset #journalButton .journalText b,
+body.aquarium-page.aquarium-journal-exiting #journalButton .journalText b {
+    display: none;
 }
 
 body.aquarium-page > main {
@@ -372,9 +387,13 @@ body.aquarium-page.journal-aquarium-returning #aquarium {
     overflow: visible;
 }
 
-body.aquarium-page.aquarium-journal-exiting #journalButton,
+body.aquarium-page.aquarium-journal-exiting #journalButton {
+    transform: translate(-50%, calc(100% + 19.6296vh + var(--journal-header-title-top)));
+    transition: transform .85s cubic-bezier(.76, 0, .24, 1);
+}
+
 body.aquarium-page.journal-button-offset #journalButton {
-    transform: translate(-50%, calc(100% + 215px));
+    transform: translate(-50%, calc(100% + 14.6296vh + var(--journal-header-title-top)));
     transition: transform .85s cubic-bezier(.76, 0, .24, 1);
 }
 
@@ -422,14 +441,19 @@ body.aquarium-page.journal-aquarium-returning {
 }
 
 .aquarium-journal-sand-continuation {
-    --continuation-offset: 98px;
+    --continuation-offset: 10vh;
     position: absolute;
     top: calc(100vh + var(--continuation-offset));
     left: 0;
     width: 100%;
-    height: 360px;
+    height: var(--journal-header-height);
+    container-type: size;
     overflow-x: clip;
     pointer-events: none;
+}
+
+body.aquarium-page.aquarium-journal-exiting .aquarium-journal-sand-continuation {
+    --continuation-offset: 15vh;
 }
 
 .aquarium-journal-sand-continuation::before {
@@ -542,17 +566,17 @@ body.aquarium-page.journal-aquarium-returning {
 }
 
 .aquarium-journal-sand-front {
-    top: -1px;
+    top: 0;
     z-index: 1;
-    height: 360px;
+    height: var(--journal-header-front-height);
     background: var(--aquarium-sand-front, #ffeb70);
     clip-path: url("#sand-base-shape");
 }
 
 .aquarium-journal-sand-middle {
-    top: 2%;
+    top: 0;
     z-index: 2;
-    height: 270px;
+    height: var(--journal-header-middle-height);
     background: var(--aquarium-sand-middle, #edc833);
     clip-path: url("#sand-middle-shape");
 }
@@ -560,7 +584,7 @@ body.aquarium-page.journal-aquarium-returning {
 .aquarium-journal-sand-back {
     top: 0;
     z-index: 3;
-    height: 180px;
+    height: var(--journal-header-back-height);
     background: var(--aquarium-sand-back, #dcae20);
     clip-path: url("#sand-front-shape");
 }

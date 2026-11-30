@@ -996,4 +996,3 @@ if (taskList) {
         taskList.textContent = "Could not load tasks.";
     });
 }
-document.documentElement.classList.add("page-assets-loading");

@@ -18,47 +18,21 @@ window.triggerHapticFeedback = function (type = "menu") {
     }
 };
 
-const mobileLetterboxDevice = document.documentElement.classList.contains("mobile-device");
-function syncMobileLetterboxing(forceViewportScale = false) {
+function syncMobileLetterboxing() {
     const enabled = localStorage.getItem("innerTide.mobileLetterboxed") === "true";
     const active = enabled;
     document.documentElement.classList.toggle("mobile-letterboxed", active);
     const viewport = document.querySelector('meta[name="viewport"]');
     if (viewport) {
-        if (active && mobileLetterboxDevice) {
-            document.documentElement.style.setProperty("--letterbox-scale", "1");
-            if (forceViewportScale || !viewport.content.includes("width=1920")) {
-                const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-                viewport.content = `width=1920,height=1080,initial-scale=${scale}`;
-            }
-        } else {
-            viewport.content = "width=device-width, initial-scale=1.0";
-            if (active) {
-                const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-                document.documentElement.style.setProperty("--letterbox-scale", String(scale));
-            } else {
-                document.documentElement.style.setProperty("--letterbox-scale", "1");
-            }
-        }
+        viewport.content = "width=device-width, initial-scale=1.0";
     }
+    const scale = active ? Math.min(window.innerWidth / 1920, window.innerHeight / 1080) : 1;
+    document.documentElement.style.setProperty("--letterbox-scale", String(scale));
 }
 syncMobileLetterboxing();
-window.addEventListener("orientationchange", () => {
-    const viewport = document.querySelector('meta[name="viewport"]');
-    const enabled = localStorage.getItem("innerTide.mobileLetterboxed") === "true";
-    if (mobileLetterboxDevice && enabled && viewport) {
-        viewport.content = "width=device-width, initial-scale=1.0";
-        window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => syncMobileLetterboxing(true));
-        });
-    } else {
-        syncMobileLetterboxing(true);
-    }
-});
+window.addEventListener("orientationchange", syncMobileLetterboxing);
 window.addEventListener("resize", () => {
-    if (!mobileLetterboxDevice && localStorage.getItem("innerTide.mobileLetterboxed") === "true") {
-        syncMobileLetterboxing(true);
-    }
+    if (localStorage.getItem("innerTide.mobileLetterboxed") === "true") syncMobileLetterboxing();
 });
 
 let errorPageRedirectStarted = false;

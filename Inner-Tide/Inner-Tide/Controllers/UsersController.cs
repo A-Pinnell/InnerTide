@@ -428,6 +428,7 @@ namespace Inner_Tide.Controllers {
         }
 
         [HttpGet]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public async Task<IActionResult> MyInnerTide(string? from = null) {
             if (User.Identity?.IsAuthenticated != true) {
                 return RedirectToAction(nameof(Index));

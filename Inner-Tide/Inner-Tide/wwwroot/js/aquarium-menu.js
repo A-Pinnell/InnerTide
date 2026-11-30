@@ -55,6 +55,92 @@ const aquariumObjectGridColumns = 28;
 const aquariumObjectGridRows = 4;
 const aquariumObjectGridVisualRows = 16;
 const aquariumObjectGridSandRowOffset = aquariumObjectGridVisualRows - aquariumObjectGridRows;
+
+function getAquariumObjectGridMetrics() {
+    const aquarium = document.querySelector("#aquarium");
+    if (!aquarium) return null;
+
+    const width = aquarium.clientWidth;
+    const height = aquarium.clientHeight;
+    if (width <= 0 || height <= 0) return null;
+
+    const visualRows = Math.max(
+        aquariumObjectGridRows,
+        Math.round(height / (width / aquariumObjectGridColumns))
+    );
+    const cellSize = Math.min(width / aquariumObjectGridColumns, height / visualRows);
+    const gridWidth = cellSize * aquariumObjectGridColumns;
+    const gridHeight = cellSize * visualRows;
+    const rowScale = visualRows / aquariumObjectGridVisualRows;
+    const viewportScale = Math.min(1, width / 1920, height / 1080);
+
+    return {
+        width,
+        height,
+        cellSize,
+        visualRows,
+        rowScale,
+        artCellSize: cellSize * rowScale * (0.94 + 0.06 * viewportScale),
+        gridWidth,
+        gridHeight,
+        offsetX: (width - gridWidth) / 2,
+        offsetY: (height - gridHeight) / 2
+    };
+}
+
+function positionAquariumObject(object, grid, metrics) {
+    const dimensions = parseItemGridSpace(object.dataset.gridSpace);
+    if (!dimensions) return;
+
+    const gridX = Number(object.dataset.gridX);
+    const gridY = Number(object.dataset.gridY);
+    const rowOffset = grid.dataset.gridRegion === "water" ? 0 : aquariumObjectGridSandRowOffset;
+    object.style.left = `${metrics.offsetX + gridX * metrics.cellSize}px`;
+    object.style.top = `${metrics.offsetY + (rowOffset + gridY) * metrics.rowScale * metrics.cellSize}px`;
+    object.style.width = `${dimensions.width * metrics.cellSize}px`;
+    object.style.height = `${dimensions.height * metrics.rowScale * metrics.cellSize}px`;
+    const artCellSize = metrics.artCellSize;
+    object.style.setProperty("--object-grid-image-width", `${dimensions.width * artCellSize}px`);
+    object.style.setProperty("--object-grid-image-height", `${dimensions.height * artCellSize}px`);
+    object.style.setProperty("--object-grid-cell-width", `${metrics.cellSize}px`);
+    object.style.setProperty("--object-grid-cell-height", `${metrics.cellSize}px`);
+}
+
+function updateAquariumObjectGridSizing() {
+    const aquarium = document.querySelector("#aquarium");
+    const metrics = getAquariumObjectGridMetrics();
+    if (!aquarium || !metrics) return;
+
+    aquarium.style.setProperty("--aquarium-object-grid-cell-size", `${metrics.cellSize}px`);
+    aquarium.style.setProperty("--aquarium-object-grid-visual-rows", String(metrics.visualRows));
+    aquarium.style.setProperty("--aquarium-object-grid-width", `${metrics.gridWidth}px`);
+    aquarium.style.setProperty("--aquarium-object-grid-height", `${metrics.gridHeight}px`);
+    aquarium.style.setProperty("--aquarium-object-grid-offset-x", `${metrics.offsetX}px`);
+    aquarium.style.setProperty("--aquarium-object-grid-offset-y", `${metrics.offsetY}px`);
+
+    document.querySelectorAll(".sand-object-grid").forEach(grid => {
+        grid.querySelectorAll(".aquarium-object").forEach(object => {
+            positionAquariumObject(object, grid, metrics);
+        });
+    });
+
+    if (selectedObjectDrag) {
+        const drag = selectedObjectDrag;
+        drag.preview.style.width = `${metrics.cellSize * drag.dimensions.width}px`;
+        drag.preview.style.height = `${metrics.cellSize * metrics.rowScale * drag.dimensions.height}px`;
+        const artCellSize = metrics.artCellSize;
+        drag.preview.style.setProperty("--object-grid-image-width", `${artCellSize * drag.dimensions.width}px`);
+        drag.preview.style.setProperty("--object-grid-image-height", `${artCellSize * drag.dimensions.height}px`);
+        drag.preview.style.setProperty("--object-grid-cell-width", `${metrics.cellSize}px`);
+        drag.preview.style.setProperty("--object-grid-cell-height", `${metrics.cellSize}px`);
+        drag.preview.style.setProperty("--sand-castle-offset", `${-98 * metrics.height / 1080}px`);
+        if (drag.lastPointer) updateObjectDragPreview(drag.lastPointer);
+    }
+}
+
+window.addEventListener("resize", updateAquariumObjectGridSizing);
+updateAquariumObjectGridSizing();
+
 const aquariumFiveHelmetDefaults = { x: 5, y: 20, scale: 1.5 };
 // Override by exact species name; x and y are percentages.
 const aquariumFiveHelmetSettingsBySpecies = {
@@ -1548,9 +1634,10 @@ if (editorBtn && editorToolbar && editorCloseButton && editorLayerMenu && editor
             && event.clientY <= itemListBounds.bottom;
         const toolbarLeft = toolbarBounds.left + (toolbarIsHidden ? editorToolbar.offsetWidth - 76 : 0);
         const toolbarRight = toolbarLeft + editorToolbar.offsetWidth;
-        const sandGridTop = activeGridBounds
-            ? activeGridBounds.top + activeGridBounds.height
-                * (aquariumObjectGridVisualRows - aquariumObjectGridRows) / aquariumObjectGridVisualRows
+        const gridMetrics = getAquariumObjectGridMetrics();
+        const sandGridTop = activeGridBounds && gridMetrics
+            ? activeGridBounds.top + gridMetrics.offsetY
+                + (gridMetrics.visualRows - aquariumObjectGridRows * gridMetrics.rowScale) * gridMetrics.cellSize
             : 0;
         const overCoveredGrid = event.pointerType === "mouse"
             && editorOpen
@@ -2100,6 +2187,7 @@ async function renderAquariumObjects() {
     if (grids.length !== 6) {
         throw new Error("Aquarium object grids are missing.");
     }
+    updateAquariumObjectGridSizing();
 
     const response = await fetch(`/Aquarium/GetAquariumObjects?aquariumId=${aquariumId}`);
     if (!response.ok) {
@@ -2152,11 +2240,11 @@ function createAquariumObjectElement(object, dimensions = parseItemGridSpace(obj
     placedObject.dataset.sandLayer = String(object.sandLayer);
     placedObject.dataset.gridX = String(object.gridX);
     placedObject.dataset.gridY = String(object.gridY);
-    placedObject.style.gridColumn = `${Number(object.gridX) + 1} / span ${dimensions.width}`;
-    const rowOffset = Number(object.sandLayer) >= 3 ? 0 : aquariumObjectGridSandRowOffset;
-    placedObject.style.gridRow = `${Number(object.gridY) + rowOffset + 1} / span ${dimensions.height}`;
-    placedObject.style.setProperty("--object-grid-cell-width", `${100 / dimensions.width}%`);
-    placedObject.style.setProperty("--object-grid-cell-height", `${100 / dimensions.height}%`);
+    const layer = document.querySelector(`.sand-object-grid[data-sand-layer="${object.sandLayer}"]`);
+    const gridMetrics = getAquariumObjectGridMetrics();
+    if (layer && gridMetrics) {
+        positionAquariumObject(placedObject, layer, gridMetrics);
+    }
     placedObject.title = `Move ${object.name}`;
 
     const image = document.createElement("img");
@@ -3240,12 +3328,15 @@ function getObjectGridPlacement(event, grid, dimensions, isFloating) {
     if (!isObjectAllowedOnGrid(isFloating, grid)) return null;
 
     const rect = grid.getBoundingClientRect();
-    if (event.clientX < rect.left || event.clientX > rect.right
-        || event.clientY < rect.top || event.clientY > rect.bottom) return null;
+    const metrics = getAquariumObjectGridMetrics();
+    if (!metrics) return null;
 
-    const cellWidth = rect.width / aquariumObjectGridColumns;
-    const cellHeight = rect.height / aquariumObjectGridVisualRows;
-    const pointerGridY = (event.clientY - rect.top) / cellHeight;
+    const localX = event.clientX - rect.left - metrics.offsetX;
+    const localY = event.clientY - rect.top - metrics.offsetY;
+    if (localX < 0 || localX >= metrics.gridWidth
+        || localY < 0 || localY >= metrics.gridHeight) return null;
+
+    const pointerGridY = localY / (metrics.cellSize * metrics.rowScale);
     const rowOffset = grid.dataset.gridRegion === "water" ? 0 : aquariumObjectGridSandRowOffset;
     if (pointerGridY < rowOffset || pointerGridY >= rowOffset + aquariumObjectGridRows) return null;
     const pointerGridRow = Math.floor(pointerGridY) - rowOffset;
@@ -3254,14 +3345,17 @@ function getObjectGridPlacement(event, grid, dimensions, isFloating) {
         grid,
         gridX: Math.max(0, Math.min(
             aquariumObjectGridColumns - dimensions.width,
-            Math.round((event.clientX - rect.left) / cellWidth - dimensions.width / 2)
+            Math.round(localX / metrics.cellSize - dimensions.width / 2)
         )),
         gridY: Math.max(0, Math.min(
             aquariumObjectGridRows - dimensions.height,
             Math.round(pointerGridRow - (dimensions.height - 1) / 2)
         )),
-        cellWidth,
-        cellHeight,
+        cellWidth: metrics.cellSize,
+        cellHeight: metrics.cellSize * metrics.rowScale,
+        rowScale: metrics.rowScale,
+        offsetX: metrics.offsetX,
+        offsetY: metrics.offsetY,
         rect
     };
 }
@@ -3270,6 +3364,7 @@ function updateObjectDragPreview(event) {
     if (!selectedObjectDrag) return;
 
     const drag = selectedObjectDrag;
+    drag.lastPointer = { clientX: event.clientX, clientY: event.clientY };
     const placement = getObjectGridPlacement(event, getActiveObjectGrid(), drag.dimensions, drag.isFloating);
     drag.placement = placement;
     if (!placement) {
@@ -3279,9 +3374,9 @@ function updateObjectDragPreview(event) {
         return;
     }
 
-    drag.preview.style.left = `${placement.rect.left + placement.gridX * placement.cellWidth}px`;
     const rowOffset = placement.grid.dataset.gridRegion === "water" ? 0 : aquariumObjectGridSandRowOffset;
-    drag.preview.style.top = `${placement.rect.top + (rowOffset + placement.gridY) * placement.cellHeight}px`;
+    drag.preview.style.left = `${placement.rect.left + placement.offsetX + placement.gridX * placement.cellWidth}px`;
+    drag.preview.style.top = `${placement.rect.top + placement.offsetY + (rowOffset + placement.gridY) * placement.cellHeight}px`;
     drag.preview.style.transform = "none";
 }
 
@@ -3371,9 +3466,10 @@ function startObjectDrag(event, source, isPlaced) {
         showObjectPlacementNotice("This object is too large for the selected layer grid.");
         return;
     }
+    const metrics = getAquariumObjectGridMetrics();
+    if (!metrics) return;
 
     event.preventDefault();
-    const gridRect = grid.getBoundingClientRect();
     const preview = document.createElement("div");
     preview.className = "aquarium-object-drag-preview";
     preview.classList.toggle("is-anchor", /\banchor\b/i.test(source.dataset.name || ""));
@@ -3385,10 +3481,14 @@ function startObjectDrag(event, source, isPlaced) {
         multiplyTint.className = "sand-castle-multiply-tint";
         preview.appendChild(multiplyTint);
     }
-    preview.style.width = `${gridRect.width / aquariumObjectGridColumns * dimensions.width}px`;
-    preview.style.height = `${gridRect.height / aquariumObjectGridVisualRows * dimensions.height}px`;
-    preview.style.setProperty("--object-grid-cell-width", `${100 / dimensions.width}%`);
-    preview.style.setProperty("--object-grid-cell-height", `${100 / dimensions.height}%`);
+    preview.style.width = `${metrics.cellSize * dimensions.width}px`;
+    preview.style.height = `${metrics.cellSize * dimensions.rowScale * dimensions.height}px`;
+    const artCellSize = metrics.artCellSize;
+    preview.style.setProperty("--object-grid-image-width", `${artCellSize * dimensions.width}px`);
+    preview.style.setProperty("--object-grid-image-height", `${artCellSize * dimensions.height}px`);
+    preview.style.setProperty("--object-grid-cell-width", `${metrics.cellSize}px`);
+    preview.style.setProperty("--object-grid-cell-height", `${metrics.cellSize}px`);
+    preview.style.setProperty("--sand-castle-offset", `${-98 * metrics.height / 1080}px`);
     preview.style.left = `${event.clientX}px`;
     preview.style.top = `${event.clientY}px`;
     const image = document.createElement("img");
@@ -3471,9 +3571,9 @@ async function finishObjectDrag(event) {
             return;
         }
 
-        drag.preview.style.left = `${placement.rect.left + placement.gridX * placement.cellWidth}px`;
         const rowOffset = placement.grid.dataset.gridRegion === "water" ? 0 : aquariumObjectGridSandRowOffset;
-        drag.preview.style.top = `${placement.rect.top + (rowOffset + placement.gridY) * placement.cellHeight}px`;
+        drag.preview.style.left = `${placement.rect.left + placement.offsetX + placement.gridX * placement.cellWidth}px`;
+        drag.preview.style.top = `${placement.rect.top + placement.offsetY + (rowOffset + placement.gridY) * placement.cellHeight}px`;
         drag.preview.style.transform = "none";
         const placedObject = createAquariumObjectElement({
             userItemId,
@@ -3532,11 +3632,16 @@ document.addEventListener("pointerdown", event => {
     if (!grid) return;
 
     const gridRect = grid.getBoundingClientRect();
-    const cellWidth = gridRect.width / aquariumObjectGridColumns;
-    const cellHeight = gridRect.height / aquariumObjectGridVisualRows;
-    const pointerColumn = Math.floor((event.clientX - gridRect.left) / cellWidth);
+    const metrics = getAquariumObjectGridMetrics();
+    if (!metrics) return;
+    const localX = event.clientX - gridRect.left - metrics.offsetX;
+    const localY = event.clientY - gridRect.top - metrics.offsetY;
+    if (localX < 0 || localX >= metrics.gridWidth
+        || localY < 0 || localY >= metrics.gridHeight) return;
+
+    const pointerColumn = Math.floor(localX / metrics.cellSize);
     const rowOffset = grid.dataset.gridRegion === "water" ? 0 : aquariumObjectGridSandRowOffset;
-    const pointerRow = Math.floor((event.clientY - gridRect.top) / cellHeight) - rowOffset;
+    const pointerRow = Math.floor(localY / (metrics.cellSize * metrics.rowScale)) - rowOffset;
     if (pointerColumn < 0 || pointerColumn >= aquariumObjectGridColumns
         || pointerRow < 0 || pointerRow >= aquariumObjectGridRows) return;
 

@@ -14,14 +14,8 @@
             }
             if (localStorage.getItem("innerTide.mobileLetterboxed") === "true") {
                 document.documentElement.classList.add("mobile-letterboxed");
-                if (letterboxDeviceQuery.matches) {
-                    const viewport = document.querySelector('meta[name="viewport"]');
-                    const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-                    viewport.content = `width=1920,height=1080,initial-scale=${scale}`;
-                } else {
-                    const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-                    document.documentElement.style.setProperty("--letterbox-scale", scale);
-                }
+                const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+                document.documentElement.style.setProperty("--letterbox-scale", String(scale));
             }
             if (sessionStorage.getItem("innerTide.quizExitTransition") === "true") {
                 document.documentElement.classList.add("quiz-return-pending");
