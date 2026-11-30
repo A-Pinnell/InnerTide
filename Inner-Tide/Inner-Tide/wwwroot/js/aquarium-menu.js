@@ -1270,6 +1270,7 @@ if (document.body.classList.contains("aquarium-page")) {
                     console.error("Could not exit fullscreen to show the Android status bar.", error);
                 });
             }
+            window.InnerTideAndroid?.setHideMode(true);
             updateHideModeClock();
             hideModeClockInterval = window.setInterval(updateHideModeClock, 1000);
             hideExitButton.hidden = false;
@@ -1288,6 +1289,7 @@ if (document.body.classList.contains("aquarium-page")) {
             }
             window.clearInterval(hideModeClockInterval);
             document.body.classList.remove("aquarium-hide-mode");
+            window.InnerTideAndroid?.setHideMode(false);
             if (restoreAndroidFullscreenAfterHide) {
                 restoreAndroidFullscreenAfterHide = false;
                 document.documentElement.requestFullscreen().catch(error => {
