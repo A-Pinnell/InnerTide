@@ -116,6 +116,10 @@ namespace Inner_Tide.Controllers {
             return price > 0;
         }
 
+        private static long GetAquariumScaledPrice(int basePrice, int aquariumCount) {
+            return (long)basePrice * Math.Max(1, aquariumCount);
+        }
+
         private static int GetAquariumCompletionPercentage(Aquarium aquarium) {
             if (aquarium.MaxFish <= 0) {
                 return 0;
@@ -142,6 +146,9 @@ namespace Inner_Tide.Controllers {
 
                 var user = await userManager.GetUserAsync(User);
                 var accountLevel = user?.AccountLevel ?? 1;
+                var aquariumCount = user == null
+                    ? 1
+                    : (await GetOrCreateAquariumsAsync(user.Id)).Count;
                 return Json(fishList?.Select(fish => {
                     var requiredLevel = LevelRewardCatalog.GetRequiredLevelForFish(fish.Species);
                     return new {
@@ -149,7 +156,7 @@ namespace Inner_Tide.Controllers {
                         fish.Sprite,
                         fish.Species,
                         fish.Description,
-                        fish.Price,
+                        price = GetAquariumScaledPrice(fish.Price, aquariumCount),
                         fish.Height,
                         fish.Width,
                         fish.FunFacts,
@@ -223,7 +230,19 @@ namespace Inner_Tide.Controllers {
                         PropertyNameCaseInsensitive = true
                     });
 
-                return Json(itemList);
+                var user = await userManager.GetUserAsync(User);
+                var aquariumCount = user == null
+                    ? 1
+                    : (await GetOrCreateAquariumsAsync(user.Id)).Count;
+                return Json(itemList?.Select(item => new {
+                    _id = item.ItemId,
+                    item.Sprite,
+                    item.Name,
+                    item.Description,
+                    price = GetAquariumScaledPrice(item.Price, aquariumCount),
+                    item.GridSpace,
+                    item.IsFloating
+                }));
             } catch (Exception ex) {
                 return StatusCode(500, ex.Message);
             }
@@ -461,8 +480,14 @@ namespace Inner_Tide.Controllers {
                 return Conflict($"{fish.Species} unlocks at level {requiredLevel.Value}.");
             }
 
-            if (user.CoinCount < fish.Price) {
-                return BadRequest("You do not have enough coins to buy this fish.");
+            var aquariumCount = (await GetOrCreateAquariumsAsync(user.Id)).Count;
+            var fishPrice = GetAquariumScaledPrice(fish.Price, aquariumCount);
+            if (fishPrice > int.MaxValue) {
+                return Conflict("This fish price is too high to purchase.");
+            }
+
+            if (user.CoinCount < fishPrice) {
+                return BadRequest($"You need {fishPrice} coins to buy this fish.");
             }
 
             var userFish = new UserFish {
@@ -475,8 +500,8 @@ namespace Inner_Tide.Controllers {
             };
 
             _context.UserFish.Add(userFish);
-            user.CoinCount -= fish.Price;
-            var experienceAwarded = (fish.Price + 9) / 10;
+            user.CoinCount -= (int)fishPrice;
+            var experienceAwarded = (int)((fishPrice + 9) / 10);
             var previousLevel = user.AccountLevel;
             ExperienceAwardCatalog.AwardExperience(user, experienceAwarded);
 
@@ -494,7 +519,7 @@ namespace Inner_Tide.Controllers {
                 userFishId = userFish.UserFishId,
                 fishId = fish.FishId,
                 fishSpecies = fish.Species,
-                coinsSpent = fish.Price,
+                coinsSpent = fishPrice,
                 remainingCoins = user.CoinCount,
                 experienceAwarded,
                 previousLevel,
@@ -526,31 +551,35 @@ namespace Inner_Tide.Controllers {
                 }
 
                 ApplyCatalogOverrides(item);
-                var itemPrice = item.Price;
-
-                if (user.CoinCount >= itemPrice) {
-                    var userItem = new UserItem {
-                        UserId = user.Id,
-                        ItemId = itemId,
-                        IsInAquarium = false,
-                    };
-
-                    _context.UserItems.Add(userItem);
-
-                    user.CoinCount -= itemPrice;
-
-                    await _context.SaveChangesAsync();
-
-                    return Ok(new {
-                        success = true,
-                        itemId = item.ItemId,
-                        itemName = item.Name,
-                        coinsSpent = itemPrice,
-                        remainingCoins = user.CoinCount
-                    });
+                var aquariumCount = (await GetOrCreateAquariumsAsync(user.Id)).Count;
+                var itemPrice = GetAquariumScaledPrice(item.Price, aquariumCount);
+                if (itemPrice > int.MaxValue) {
+                    return Conflict("This item price is too high to purchase.");
                 }
 
-                return NotFound();
+                if (user.CoinCount < itemPrice) {
+                    return BadRequest($"You need {itemPrice} coins to buy this item.");
+                }
+
+                var userItem = new UserItem {
+                    UserId = user.Id,
+                    ItemId = itemId,
+                    IsInAquarium = false,
+                };
+
+                _context.UserItems.Add(userItem);
+
+                user.CoinCount -= (int)itemPrice;
+
+                await _context.SaveChangesAsync();
+
+                return Ok(new {
+                    success = true,
+                    itemId = item.ItemId,
+                    itemName = item.Name,
+                    coinsSpent = itemPrice,
+                    remainingCoins = user.CoinCount
+                });
             } catch (Exception ex) {
                 _logger.LogError(ex, "Could not purchase the aquarium item.");
                 return StatusCode(500, ex.GetBaseException().Message);

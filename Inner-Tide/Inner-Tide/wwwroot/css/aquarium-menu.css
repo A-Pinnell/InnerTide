@@ -2671,6 +2671,10 @@ html.reduced-motion .aquarium-page .aquarium-hide-button {
     visibility: visible;
 }
 
+.aquarium-page.android-version .hide-mode-clock {
+    display: none;
+}
+
 .aquarium-page.aquarium-hide-mode .task-tab,
 .aquarium-page.aquarium-feeding-mode .task-tab,
 .aquarium-page.aquarium-hide-mode #storeCoinDiv,

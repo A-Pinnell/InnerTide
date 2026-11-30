@@ -12,10 +12,13 @@ using Moq;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Runtime;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Inner_TideMVCTest {
@@ -72,6 +75,48 @@ namespace Inner_TideMVCTest {
                             }, "TestAuthentication"))
                 }
             };
+        }
+
+        private AquariumController CreateController(HttpClient httpClient) {
+            return new AquariumController(
+                _context,
+                _signInManagerMock.Object,
+                _userManagerMock.Object,
+                httpClient,
+                _loggerMock.Object,
+                _progressLimitSettings,
+                _levelRewardUnlockSettings) {
+                ControllerContext = controller.ControllerContext
+            };
+        }
+
+        private async System.Threading.Tasks.Task AddAquariums(int count) {
+            _context.Aquariums.AddRange(Enumerable.Range(0, count).Select(_ => new Aquarium {
+                UserId = "1",
+                MaxFish = 10,
+                MaxObjects = 5
+            }));
+            await _context.SaveChangesAsync();
+        }
+
+        private static HttpClient CreateFishCatalogClient(string responseBody) {
+            return new HttpClient(new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) {
+                Content = new StringContent(responseBody, Encoding.UTF8, "application/json")
+            }));
+        }
+
+        private sealed class StubHttpMessageHandler : HttpMessageHandler {
+            private readonly Func<HttpRequestMessage, HttpResponseMessage> responseFactory;
+
+            public StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responseFactory) {
+                this.responseFactory = responseFactory;
+            }
+
+            protected override System.Threading.Tasks.Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request,
+                CancellationToken cancellationToken) {
+                return System.Threading.Tasks.Task.FromResult(responseFactory(request));
+            }
         }
 
         #region "Index"
@@ -192,6 +237,90 @@ namespace Inner_TideMVCTest {
         #endregion
 
         #region "GET & POST Aquarium"
+        [TestMethod]
+        public async System.Threading.Tasks.Task GetAllFishMultipliesPriceByAquariumCount() {
+            // Arrange
+            await AddAquariums(4);
+            const string fishCatalog = """
+                [{"_id":"fish-1","sprite":"fish.png","species":"Common clownfish","description":"Test fish","price":100,"height":10,"width":10,"funFacts":[]}]
+                """;
+            var testController = CreateController(CreateFishCatalogClient(fishCatalog));
+
+            // Act
+            var result = (JsonResult)await testController.GetAllFish();
+            using var response = JsonDocument.Parse(JsonSerializer.Serialize(result.Value));
+
+            // Assert
+            Assert.AreEqual(400, response.RootElement[0].GetProperty("price").GetInt64());
+        }
+
+        [TestMethod]
+        public async System.Threading.Tasks.Task PurchaseShopFishChargesPriceMultipliedByAquariumCount() {
+            // Arrange
+            await AddAquariums(4);
+            var user = new User {
+                Id = "1",
+                UserName = "TestUser",
+                AccountLevel = 1,
+                CoinCount = 999
+            };
+            _userManagerMock.Setup(x => x.GetUserAsync(It.IsAny<ClaimsPrincipal>())).ReturnsAsync(user);
+            const string fishCatalog = """
+                {"_id":"fish-1","sprite":"fish.png","species":"Common clownfish","description":"Test fish","price":100,"height":10,"width":10,"funFacts":[]}
+                """;
+            var testController = CreateController(CreateFishCatalogClient(fishCatalog));
+
+            // Act
+            var result = (OkObjectResult)await testController.PurchaseShopFish("fish-1", 0, 0);
+            using var response = JsonDocument.Parse(JsonSerializer.Serialize(result.Value));
+
+            // Assert
+            Assert.AreEqual(400, response.RootElement.GetProperty("coinsSpent").GetInt64());
+            Assert.AreEqual(599, user.CoinCount);
+        }
+
+        [TestMethod]
+        public async System.Threading.Tasks.Task GetAllItemsMultipliesPriceByAquariumCount() {
+            // Arrange
+            await AddAquariums(4);
+            const string itemCatalog = """
+                [{"_id":"item-1","sprite":"item.png","name":"Test item","description":"Test object","price":100,"gridSpace":"1x1","isFloating":false}]
+                """;
+            var testController = CreateController(CreateFishCatalogClient(itemCatalog));
+
+            // Act
+            var result = (JsonResult)await testController.GetAllItems();
+            using var response = JsonDocument.Parse(JsonSerializer.Serialize(result.Value));
+
+            // Assert
+            Assert.AreEqual(400, response.RootElement[0].GetProperty("price").GetInt64());
+        }
+
+        [TestMethod]
+        public async System.Threading.Tasks.Task PurchaseShopItemChargesPriceMultipliedByAquariumCount() {
+            // Arrange
+            await AddAquariums(4);
+            var user = new User {
+                Id = "1",
+                UserName = "TestUser",
+                AccountLevel = LevelRewardCatalog.ObjectStoreUnlockLevel,
+                CoinCount = 999
+            };
+            _userManagerMock.Setup(x => x.GetUserAsync(It.IsAny<ClaimsPrincipal>())).ReturnsAsync(user);
+            const string itemCatalog = """
+                {"_id":"item-1","sprite":"item.png","name":"Test item","description":"Test object","price":100,"gridSpace":"1x1","isFloating":false}
+                """;
+            var testController = CreateController(CreateFishCatalogClient(itemCatalog));
+
+            // Act
+            var result = (OkObjectResult)await testController.PurchaseShopItem("item-1");
+            using var response = JsonDocument.Parse(JsonSerializer.Serialize(result.Value));
+
+            // Assert
+            Assert.AreEqual(400, response.RootElement.GetProperty("coinsSpent").GetInt64());
+            Assert.AreEqual(599, user.CoinCount);
+        }
+
         [TestMethod]
         public async System.Threading.Tasks.Task GetAquariumsCreatesFirstAquariumWhenNoneExist() {
             // Act
