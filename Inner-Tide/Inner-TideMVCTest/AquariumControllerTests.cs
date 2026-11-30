@@ -234,6 +234,25 @@ namespace Inner_TideMVCTest {
             // Assert
             Assert.AreEqual(2, aquariums.Count);
         }
+
+        [TestMethod]
+        public async System.Threading.Tasks.Task GetAquariumsReportsWhetherNextAquariumCanBeCreated() {
+            _context.Aquariums.Add(new Aquarium {
+                UserId = "1",
+                MaxFish = 10,
+                CurrentFish = 8
+            });
+            await _context.SaveChangesAsync();
+
+            var limitedResult = (JsonResult)await controller.GetAquariums();
+            using var limitedResponse = JsonDocument.Parse(JsonSerializer.Serialize(limitedResult.Value));
+            Assert.IsFalse(limitedResponse.RootElement[0].GetProperty("canCreateNextAquarium").GetBoolean());
+
+            _progressLimitSettings.IsDisabled = true;
+            var unrestrictedResult = (JsonResult)await controller.GetAquariums();
+            using var unrestrictedResponse = JsonDocument.Parse(JsonSerializer.Serialize(unrestrictedResult.Value));
+            Assert.IsTrue(unrestrictedResponse.RootElement[0].GetProperty("canCreateNextAquarium").GetBoolean());
+        }
         #endregion
 
         #region "GET & POST Aquarium"

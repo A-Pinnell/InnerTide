@@ -255,6 +255,17 @@ html.page-assets-ready::before {
     pointer-events: none;
 }
 
+html.aquarium-selector-entry.page-assets-loading::before,
+html.aquarium-selector-entry.page-assets-ready::before {
+    opacity: 0;
+    pointer-events: none;
+    transition: none;
+}
+
+html.aquarium-selector-entry.page-assets-loading::after {
+    display: none;
+}
+
 html.page-assets-loading::after {
     z-index: 2147483647;
     display: grid;

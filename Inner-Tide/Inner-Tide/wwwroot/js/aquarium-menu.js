@@ -1352,9 +1352,12 @@ if (document.body.classList.contains("aquarium-page")) {
         if (heldFeedingPelletType) updateHeldPelletPreview();
     });
 
+    const enteredFromSelector = document.body.classList.contains("aquarium-selector-enter");
     if (isReducedMotionEnabled()) {
         document.body.classList.remove("aquarium-enter");
         document.body.classList.add("aquarium-ready");
+        document.body.classList.remove("aquarium-selector-enter");
+        document.body.classList.remove("aquarium-new-enter");
     }
     window.requestAnimationFrame(() => {
         if (isReducedMotionEnabled()) return;
@@ -1362,7 +1365,13 @@ if (document.body.classList.contains("aquarium-page")) {
         window.setTimeout(() => {
             document.body.classList.add("aquarium-ready");
             playSideTabEntranceSound();
-        }, 1000);
+            document.body.classList.remove("aquarium-new-enter");
+            if (enteredFromSelector) {
+                window.setTimeout(() => {
+                    document.body.classList.remove("aquarium-selector-enter");
+                }, 850);
+            }
+        }, enteredFromSelector ? 650 : 1000);
     });
 }
 

@@ -1461,6 +1461,20 @@ html.reduced-motion .glass-tap-ripple {
     background: var(--aquarium-base-color, #0086B6);
 }
 
+.aquarium-new-entry-fade {
+    position: fixed;
+    z-index: 10000;
+    inset: 0;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .85s ease;
+}
+
+.aquarium-page.aquarium-new-enter .aquarium-new-entry-fade {
+    opacity: 1;
+}
+
     .aquarium-page.aquarium-enter #aquarium {
         opacity: 0;
     }
@@ -1476,6 +1490,51 @@ html.reduced-motion .glass-tap-ripple {
         opacity: 1;
         transform: translateX(0);
     }
+
+.aquarium-page.aquarium-selector-enter #storeCoinDiv,
+.aquarium-page.aquarium-selector-enter .menu-buttons,
+.aquarium-page.aquarium-selector-enter .aquarium-hide-button,
+.aquarium-page.aquarium-selector-enter #journalButton,
+.aquarium-page.aquarium-selector-enter .help-button {
+    transition: transform .75s cubic-bezier(.22, 1, .36, 1), opacity .45s ease;
+}
+
+.aquarium-page.aquarium-selector-enter .aquarium-bubbles {
+    transition: opacity .85s ease;
+}
+
+.aquarium-page.aquarium-selector-enter:not(.aquarium-ready) .aquarium-bubbles {
+    opacity: 0;
+}
+
+.aquarium-page.aquarium-selector-enter:not(.aquarium-ready) #storeCoinDiv {
+    opacity: 0;
+    transform: translateX(calc(100% + 4vw));
+}
+
+.aquarium-page.aquarium-selector-enter:not(.aquarium-ready) .menu-buttons {
+    opacity: 0;
+    transform: translateX(calc(-100% - 13.5vw - 24px));
+}
+
+.aquarium-page.aquarium-selector-enter:not(.aquarium-ready) .aquarium-hide-button {
+    opacity: 0;
+    transform: translateX(calc(100% + 4vw));
+}
+
+.aquarium-page.aquarium-selector-enter:not(.aquarium-ready) #journalButton {
+    opacity: 0;
+    transform: translate(-50%, calc(100% + 80px));
+}
+
+.aquarium-page.aquarium-selector-enter:not(.aquarium-ready) .help-button {
+    opacity: 0;
+    transform: translateX(calc(-100% - 4vw));
+}
+
+.aquarium-page.aquarium-selector-enter #aquarium {
+    transition-duration: .65s;
+}
 
 #journalButton {
     position: absolute;

@@ -38,8 +38,9 @@ if (document.body.classList.contains("quiz-menu-page")) {
     const multiCategoryMessage = document.querySelector("#multiCategoryEmpty");
     const availableQuizCount = document.querySelector("#quizAvailableCount");
     const categoryButtons = Array.from(document.querySelectorAll("[data-quiz-category]"));
-    if (!categoryViewport || !multiCategoryMessage || !availableQuizCount || categoryButtons.length !== 2) {
-        throw new Error("The quiz menu requires its category controls and quiz viewport.");
+    if (!categoryViewport || !multiCategoryMessage || !availableQuizCount ||
+        !categoryButtons.some(button => button.dataset.quizCategory === "single")) {
+        throw new Error("The quiz menu requires its single-category control and quiz viewport.");
     }
 
     categoryButtons.forEach(button => {

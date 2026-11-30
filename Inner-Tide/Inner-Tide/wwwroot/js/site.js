@@ -594,9 +594,7 @@ const levelUpRewardSound = registerAudioPlayer(new Audio(`${soundPathPrefix}leve
 const rewardUnlockSound = registerAudioPlayer(new Audio(`${soundPathPrefix}rewardUnlock.mp3`), "sfx");
 const levelRewardCloseSound = registerAudioPlayer(new Audio(`${soundPathPrefix}Close.mp3`), "sfx");
 const coinChangeSounds = new Set();
-const musicVolumeTestSound = new Audio(`${musicPathPrefix}test_music.mp3`);
 const sfxVolumeTestSound = new Audio(`${soundPathPrefix}Open.mp3`);
-registerAudioPlayer(musicVolumeTestSound, "music");
 registerAudioPlayer(sfxVolumeTestSound, "sfx");
 
 function playPearlRewardSound() {
@@ -646,12 +644,197 @@ function initializeVolumeSlider(slider, output, type, volume) {
         setAudioVolume(type, percentage / 100);
     });
     slider.addEventListener("change", () => {
-        playVolumeTestSound(type === "music" ? musicVolumeTestSound : sfxVolumeTestSound);
+        if (type === "sfx") playVolumeTestSound(sfxVolumeTestSound);
     });
 }
 
 initializeVolumeSlider(musicVolumeSlider, musicVolumeValue, "music", musicVolume);
 initializeVolumeSlider(sfxVolumeSlider, sfxVolumeValue, "sfx", sfxVolume);
+
+const profileAvatarDialog = document.querySelector("#profileAvatarDialog");
+const accountProfileAvatarPreview = document.querySelector("#accountProfileAvatarPreview");
+const profileAvatarOptions = document.querySelector("#profileAvatarOptions");
+const profileAvatarDialogPreview = document.querySelector("#profileAvatarDialogPreview");
+const profileAvatarDialogImage = document.querySelector("#profileAvatarDialogImage");
+const profileAvatarColor = document.querySelector("#profileAvatarColor");
+const profileAvatarStatus = document.querySelector("#profileAvatarStatus");
+const profileAvatarForm = document.querySelector("#profileAvatarForm");
+const profileAvatarSave = document.querySelector("#profileAvatarSave");
+const profileAvatarReset = document.querySelector("#profileAvatarReset");
+const profileAvatarClose = document.querySelector("#profileAvatarClose");
+
+if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
+    && profileAvatarDialogPreview && profileAvatarDialogImage && profileAvatarColor
+    && profileAvatarStatus && profileAvatarForm && profileAvatarSave && profileAvatarReset && profileAvatarClose) {
+    const defaultProfileAvatar = {
+        type: "default",
+        itemId: "",
+        name: "Default profile image",
+        sprite: "/img/placeholder.webp"
+    };
+    let availableProfileAvatars = [defaultProfileAvatar];
+    let selectedProfileAvatar = defaultProfileAvatar;
+    let profileAvatarOptionsLoaded = false;
+
+    function darkenProfileAvatarColor(color) {
+        const channels = color.slice(1).match(/.{2}/g);
+        if (!channels || channels.length !== 3) {
+            throw new Error("Choose a valid profile image background color.");
+        }
+
+        return `#${channels.map(channel =>
+            Math.round(Number.parseInt(channel, 16) * 0.55).toString(16).padStart(2, "0")
+        ).join("")}`;
+    }
+
+    function setAvatarImage(element, avatar, color) {
+        const image = element.querySelector("img");
+        image.src = avatar.sprite;
+        image.alt = avatar.type === "default" ? "" : `Profile image: ${avatar.name}`;
+        element.classList.toggle("has-custom-image", avatar.type !== "default");
+        if (avatar.type === "default") {
+            element.style.removeProperty("--profile-avatar-color");
+            element.style.removeProperty("--profile-avatar-color-dark");
+            return;
+        }
+
+        element.style.setProperty("--profile-avatar-color", color);
+        element.style.setProperty("--profile-avatar-color-dark", darkenProfileAvatarColor(color));
+    }
+
+    function updateProfileAvatarPreview() {
+        const color = profileAvatarColor.value;
+        setAvatarImage(profileAvatarDialogPreview, selectedProfileAvatar, color);
+        profileAvatarColor.disabled = selectedProfileAvatar.type === "default";
+    }
+
+    function selectProfileAvatar(avatar) {
+        selectedProfileAvatar = avatar;
+        profileAvatarOptions.querySelectorAll(".profile-avatar-option").forEach(button => {
+            button.setAttribute("aria-pressed", String(button.dataset.avatarType === avatar.type
+                && button.dataset.avatarItemId === avatar.itemId));
+        });
+        updateProfileAvatarPreview();
+    }
+
+    function restoreSavedProfileAvatarSelection() {
+        const currentAvatar = availableProfileAvatars.find(avatar =>
+            avatar.type === (accountProfileAvatarPreview.dataset.avatarType || "default")
+                && avatar.itemId === (accountProfileAvatarPreview.dataset.avatarItemId || "")
+        ) || defaultProfileAvatar;
+        profileAvatarColor.value = accountProfileAvatarPreview.dataset.avatarColor || "#e9ffff";
+        selectProfileAvatar(currentAvatar);
+        profileAvatarStatus.textContent = availableProfileAvatars.length === 1
+            ? "No unlocked fish or objects are in your collection yet."
+            : "";
+    }
+
+    function renderProfileAvatarOptions(options) {
+        profileAvatarOptions.replaceChildren();
+        availableProfileAvatars = [defaultProfileAvatar, ...options];
+        availableProfileAvatars.forEach(avatar => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "profile-avatar-option";
+            button.dataset.avatarType = avatar.type;
+            button.dataset.avatarItemId = avatar.itemId;
+            button.setAttribute("aria-label", avatar.type === "default"
+                ? "Default profile image"
+                : `${avatar.type === "fish" ? "Fish" : "Object"}: ${avatar.name}`);
+            button.setAttribute("aria-pressed", "false");
+
+            const image = document.createElement("img");
+            image.src = avatar.sprite;
+            image.alt = "";
+            image.loading = "lazy";
+            const name = document.createElement("span");
+            name.textContent = avatar.type === "default" ? "Default" : avatar.name;
+            button.append(image, name);
+            button.addEventListener("click", () => selectProfileAvatar(avatar));
+            profileAvatarOptions.appendChild(button);
+        });
+    }
+
+    async function loadProfileAvatarOptions() {
+        if (profileAvatarOptionsLoaded) {
+            restoreSavedProfileAvatarSelection();
+            return;
+        }
+        profileAvatarStatus.textContent = "Loading your collection...";
+        const response = await fetch(profileAvatarForm.dataset.optionsUrl, {
+            headers: { Accept: "application/json" }
+        });
+        if (!response.ok) {
+            throw new Error(await response.text() || "Could not load your unlocked fish and objects.");
+        }
+
+        const options = await response.json();
+        if (!Array.isArray(options)) {
+            throw new Error("The profile image options response was invalid.");
+        }
+
+        renderProfileAvatarOptions(options);
+        profileAvatarOptionsLoaded = true;
+        restoreSavedProfileAvatarSelection();
+    }
+
+    accountProfileAvatarPreview.addEventListener("click", async () => {
+        profileAvatarStatus.textContent = "";
+        profileAvatarSave.disabled = true;
+        profileAvatarDialog.showModal();
+        try {
+            await loadProfileAvatarOptions();
+            profileAvatarSave.disabled = false;
+        } catch (error) {
+            console.error("Could not load profile avatar options.", error);
+            profileAvatarStatus.textContent = error.message || "Could not load your collection.";
+        }
+    });
+
+    profileAvatarColor.addEventListener("input", updateProfileAvatarPreview);
+    profileAvatarReset.addEventListener("click", () => selectProfileAvatar(defaultProfileAvatar));
+    profileAvatarClose.addEventListener("click", () => profileAvatarDialog.close());
+    profileAvatarDialog.addEventListener("click", event => {
+        if (event.target === profileAvatarDialog) profileAvatarDialog.close();
+    });
+
+    profileAvatarSave.addEventListener("click", async () => {
+        profileAvatarSave.disabled = true;
+        profileAvatarStatus.textContent = "Saving profile image...";
+        try {
+            const formData = new FormData(profileAvatarForm);
+            formData.set("ItemType", selectedProfileAvatar.type === "default" ? "" : selectedProfileAvatar.type);
+            formData.set("ItemId", selectedProfileAvatar.type === "default" ? "" : selectedProfileAvatar.itemId);
+            formData.set("BackgroundColor", selectedProfileAvatar.type === "default" ? "" : profileAvatarColor.value);
+            const response = await fetch(profileAvatarForm.action, { method: "POST", body: formData });
+            if (!response.ok) {
+                throw new Error(await response.text() || "Could not save your profile image.");
+            }
+
+            const savedAvatar = await response.json();
+            const avatar = {
+                type: savedAvatar.type || "default",
+                itemId: savedAvatar.itemId || "",
+                name: savedAvatar.name || defaultProfileAvatar.name,
+                sprite: savedAvatar.sprite || defaultProfileAvatar.sprite
+            };
+            const color = savedAvatar.color || "#e9ffff";
+            document.querySelectorAll(".avatar").forEach(element => setAvatarImage(element, avatar, color));
+            accountProfileAvatarPreview.dataset.avatarType = avatar.type === "default" ? "" : avatar.type;
+            accountProfileAvatarPreview.dataset.avatarItemId = avatar.itemId;
+            accountProfileAvatarPreview.dataset.avatarName = avatar.name;
+            accountProfileAvatarPreview.dataset.avatarSprite = avatar.sprite;
+            accountProfileAvatarPreview.dataset.avatarColor = avatar.type === "default" ? "" : color;
+            setAvatarImage(accountProfileAvatarPreview, avatar, color);
+            profileAvatarDialog.close();
+        } catch (error) {
+            console.error("Could not save profile avatar.", error);
+            profileAvatarStatus.textContent = error.message || "Could not save your profile image.";
+        } finally {
+            profileAvatarSave.disabled = false;
+        }
+    });
+}
 
 let aquariumMusicPlayer = null;
 const aquariumMenuSounds = {
@@ -675,6 +858,7 @@ Object.values(sideNavigationSounds).forEach(sound => registerAudioPlayer(sound, 
 Object.values(elementsBarSounds).forEach(sound => registerAudioPlayer(sound, "sfx"));
 Object.values(quizArrowSounds).forEach(sound => registerAudioPlayer(sound, "sfx"));
 registerAudioPlayer(document.querySelector("#aquarium-music"), "music");
+registerAudioPlayer(document.querySelector("#task-menu-music"), "music");
 const journalMusicPlayer = registerAudioPlayer(document.querySelector("#journal-music"), "music");
 registerAudioPlayer(document.querySelector("#login-music"), "music");
 registerAudioPlayer(document.querySelector("#welcome-music"), "music");
@@ -1546,7 +1730,7 @@ document.addEventListener("click", event => {
         }
         Promise.all([
             fadeOutAudioPlayer(journalMusicPlayer, duration),
-            new Promise(resolve => window.setTimeout(resolve, duration))
+            new Promise(resolve => window.setTimeout(resolve, duration + (reducedMotion ? 0 : 100)))
         ]).then(() => window.location.assign(destination.href));
         return;
     }

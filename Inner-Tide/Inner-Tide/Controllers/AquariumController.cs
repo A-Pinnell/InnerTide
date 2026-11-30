@@ -80,7 +80,8 @@ namespace Inner_Tide.Controllers {
             return Json(aquariums.Select((aquarium, index) => new {
                 aquariumNumber = index + 1,
                 aquarium.AquariumId,
-                completionPercentage = GetAquariumCompletionPercentage(aquarium)
+                completionPercentage = GetAquariumCompletionPercentage(aquarium),
+                canCreateNextAquarium = CanCreateNextAquarium(aquarium)
             }));
         }
 
@@ -126,6 +127,10 @@ namespace Inner_Tide.Controllers {
             }
 
             return Math.Clamp((int)Math.Round(aquarium.CurrentFish * 100d / aquarium.MaxFish), 0, 100);
+        }
+
+        private bool CanCreateNextAquarium(Aquarium aquarium) {
+            return _progressLimitSettings.IsDisabled || GetAquariumCompletionPercentage(aquarium) >= 100;
         }
 
         public async Task<IActionResult> GetAllFish() {
@@ -614,7 +619,8 @@ namespace Inner_Tide.Controllers {
                 return Json(new {
                     aquariumNumber,
                     aquariumId = existingAquarium.AquariumId,
-                    completionPercentage = GetAquariumCompletionPercentage(existingAquarium)
+                    completionPercentage = GetAquariumCompletionPercentage(existingAquarium),
+                    canCreateNextAquarium = CanCreateNextAquarium(existingAquarium)
                 });
             }
 
@@ -623,8 +629,7 @@ namespace Inner_Tide.Controllers {
             }
 
             var previousAquariumNumber = aquariums.Count;
-            if (!_progressLimitSettings.IsDisabled &&
-                GetAquariumCompletionPercentage(aquariums[previousAquariumNumber - 1]) < 100) {
+            if (!CanCreateNextAquarium(aquariums[previousAquariumNumber - 1])) {
                 return BadRequest(
                     $"Another aquarium can not be made until aquarium {previousAquariumNumber} reaches 100%.");
             }
@@ -644,7 +649,8 @@ namespace Inner_Tide.Controllers {
             return Json(new {
                 aquariumNumber,
                 aquariumId = newAquarium.AquariumId,
-                completionPercentage = GetAquariumCompletionPercentage(newAquarium)
+                completionPercentage = GetAquariumCompletionPercentage(newAquarium),
+                canCreateNextAquarium = CanCreateNextAquarium(newAquarium)
             });
         }
 
