@@ -656,7 +656,7 @@ const accountProfileAvatarPreview = document.querySelector("#accountProfileAvata
 const profileAvatarOptions = document.querySelector("#profileAvatarOptions");
 const profileAvatarDialogPreview = document.querySelector("#profileAvatarDialogPreview");
 const profileAvatarDialogImage = document.querySelector("#profileAvatarDialogImage");
-const profileAvatarColor = document.querySelector("#profileAvatarColor");
+const ProfileAvatarColour = document.querySelector("#ProfileAvatarColour");
 const profileAvatarStatus = document.querySelector("#profileAvatarStatus");
 const profileAvatarForm = document.querySelector("#profileAvatarForm");
 const profileAvatarSave = document.querySelector("#profileAvatarSave");
@@ -664,7 +664,7 @@ const profileAvatarReset = document.querySelector("#profileAvatarReset");
 const profileAvatarClose = document.querySelector("#profileAvatarClose");
 
 if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
-    && profileAvatarDialogPreview && profileAvatarDialogImage && profileAvatarColor
+    && profileAvatarDialogPreview && profileAvatarDialogImage && ProfileAvatarColour
     && profileAvatarStatus && profileAvatarForm && profileAvatarSave && profileAvatarReset && profileAvatarClose) {
     const defaultProfileAvatar = {
         type: "default",
@@ -676,7 +676,7 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
     let selectedProfileAvatar = defaultProfileAvatar;
     let profileAvatarOptionsLoaded = false;
 
-    function darkenProfileAvatarColor(color) {
+    function darkenProfileAvatarColour(color) {
         const channels = color.slice(1).match(/.{2}/g);
         if (!channels || channels.length !== 3) {
             throw new Error("Choose a valid profile image background color.");
@@ -699,13 +699,13 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
         }
 
         element.style.setProperty("--profile-avatar-color", color);
-        element.style.setProperty("--profile-avatar-color-dark", darkenProfileAvatarColor(color));
+        element.style.setProperty("--profile-avatar-color-dark", darkenProfileAvatarColour(color));
     }
 
     function updateProfileAvatarPreview() {
-        const color = profileAvatarColor.value;
+        const color = ProfileAvatarColour.value;
         setAvatarImage(profileAvatarDialogPreview, selectedProfileAvatar, color);
-        profileAvatarColor.disabled = selectedProfileAvatar.type === "default";
+        ProfileAvatarColour.disabled = selectedProfileAvatar.type === "default";
     }
 
     function selectProfileAvatar(avatar) {
@@ -722,7 +722,7 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
             avatar.type === (accountProfileAvatarPreview.dataset.avatarType || "default")
                 && avatar.itemId === (accountProfileAvatarPreview.dataset.avatarItemId || "")
         ) || defaultProfileAvatar;
-        profileAvatarColor.value = accountProfileAvatarPreview.dataset.avatarColor || "#e9ffff";
+        ProfileAvatarColour.value = accountProfileAvatarPreview.dataset.avatarColor || "#e9ffff";
         selectProfileAvatar(currentAvatar);
         profileAvatarStatus.textContent = availableProfileAvatars.length === 1
             ? "No unlocked fish or objects are in your collection yet."
@@ -791,7 +791,7 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
         }
     });
 
-    profileAvatarColor.addEventListener("input", updateProfileAvatarPreview);
+    ProfileAvatarColour.addEventListener("input", updateProfileAvatarPreview);
     profileAvatarReset.addEventListener("click", () => selectProfileAvatar(defaultProfileAvatar));
     profileAvatarClose.addEventListener("click", () => profileAvatarDialog.close());
     profileAvatarDialog.addEventListener("click", event => {
@@ -805,7 +805,7 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
             const formData = new FormData(profileAvatarForm);
             formData.set("ItemType", selectedProfileAvatar.type === "default" ? "" : selectedProfileAvatar.type);
             formData.set("ItemId", selectedProfileAvatar.type === "default" ? "" : selectedProfileAvatar.itemId);
-            formData.set("BackgroundColor", selectedProfileAvatar.type === "default" ? "" : profileAvatarColor.value);
+            formData.set("BackgroundColor", selectedProfileAvatar.type === "default" ? "" : ProfileAvatarColour.value);
             const response = await fetch(profileAvatarForm.action, { method: "POST", body: formData });
             if (!response.ok) {
                 throw new Error(await response.text() || "Could not save your profile image.");

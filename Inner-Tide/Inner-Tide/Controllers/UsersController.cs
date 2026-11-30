@@ -698,14 +698,14 @@ namespace Inner_Tide.Controllers {
                 user.ProfileAvatarItemId = null;
                 user.ProfileAvatarSprite = null;
                 user.ProfileAvatarName = null;
-                user.ProfileAvatarColor = null;
+                user.ProfileAvatarColour = null;
                 return await SaveProfileAvatarAsync(user);
             }
 
             if (itemType is not ("fish" or "object")
                 || string.IsNullOrWhiteSpace(itemId)
                 || itemId.Length > 128
-                || !ProfileAvatarColors.IsValidHexColor(model.BackgroundColor)) {
+                || !ProfileAvatarColours.IsValidHexColor(model.BackgroundColor)) {
                 return BadRequest("Choose an unlocked fish or object and a valid background color.");
             }
 
@@ -741,7 +741,7 @@ namespace Inner_Tide.Controllers {
                 user.ProfileAvatarItemId = itemId;
                 user.ProfileAvatarSprite = sprite;
                 user.ProfileAvatarName = name;
-                user.ProfileAvatarColor = model.BackgroundColor!.ToUpperInvariant();
+                user.ProfileAvatarColour = model.BackgroundColor!.ToUpperInvariant();
                 return await SaveProfileAvatarAsync(user);
             } catch (Exception ex) {
                 _logger.LogError(ex, "Could not update the profile avatar for user {UserId}.", user.Id);
@@ -756,7 +756,7 @@ namespace Inner_Tide.Controllers {
             }
 
             var sprite = user.ProfileAvatarSprite ?? Url.Content("~/img/placeholder.webp");
-            var color = user.ProfileAvatarColor;
+            var color = user.ProfileAvatarColour;
             return Json(new {
                 success = true,
                 type = user.ProfileAvatarType,
@@ -764,7 +764,7 @@ namespace Inner_Tide.Controllers {
                 sprite,
                 name = user.ProfileAvatarName ?? "Default profile image",
                 color,
-                darkenedColor = color == null ? null : ProfileAvatarColors.Darken(color)
+                darkenedColor = color == null ? null : ProfileAvatarColours.Darken(color)
             });
         }
 
@@ -820,7 +820,7 @@ namespace Inner_Tide.Controllers {
                     user.ProfileAvatarItemId,
                     user.ProfileAvatarSprite,
                     user.ProfileAvatarName,
-                    user.ProfileAvatarColor
+                    user.ProfileAvatarColour
                 },
                 journals = await _context.Journals
                     .AsNoTracking()
@@ -985,7 +985,7 @@ namespace Inner_Tide.Controllers {
             user.ProfileAvatarItemId = null;
             user.ProfileAvatarSprite = null;
             user.ProfileAvatarName = null;
-            user.ProfileAvatarColor = null;
+            user.ProfileAvatarColour = null;
             user.DailyLastFreeTaskRefreshAt = null;
             user.WeeklyLastFreeTaskRefreshAt = null;
             user.MonthlyLastFreeTaskRefreshAt = null;

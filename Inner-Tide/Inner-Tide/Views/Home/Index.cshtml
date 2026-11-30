@@ -25,7 +25,7 @@
     var profileAvatarItemId = "";
     var profileAvatarSprite = Url.Content("~/img/placeholder.webp");
     var profileAvatarName = "Default profile image";
-    var profileAvatarColor = "#e9ffff";
+    var ProfileAvatarColour = "#e9ffff";
     var profileAvatarDarkColor = "#4c9bb9";
     var accountSettingsMessage = TempData["AccountSettingsMessage"] as string;
     var accountSettingsMessageType = TempData["AccountSettingsMessageType"] as string ?? "error";
@@ -44,10 +44,10 @@
             profileAvatarItemId = currentUser.ProfileAvatarItemId ?? "";
             profileAvatarSprite = currentUser.ProfileAvatarSprite ?? profileAvatarSprite;
             profileAvatarName = currentUser.ProfileAvatarName ?? profileAvatarName;
-            if (currentUser.ProfileAvatarColor is { } savedColor
-                && ProfileAvatarColors.IsValidHexColor(savedColor)) {
-                profileAvatarColor = savedColor;
-                profileAvatarDarkColor = ProfileAvatarColors.Darken(savedColor);
+            if (currentUser.ProfileAvatarColour is { } savedColor
+                && ProfileAvatarColours.IsValidHexColor(savedColor)) {
+                ProfileAvatarColour = savedColor;
+                profileAvatarDarkColor = ProfileAvatarColours.Darken(savedColor);
             }
         }
     } else {
@@ -88,7 +88,7 @@
                 </div>
             </div>
             <button class="avatar @(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : "has-custom-image")" type="button"
-                    style="--profile-avatar-color: @profileAvatarColor; --profile-avatar-color-dark: @profileAvatarDarkColor;">
+                    style="--profile-avatar-color: @ProfileAvatarColour; --profile-avatar-color-dark: @profileAvatarDarkColor;">
                 <img src="@profileAvatarSprite" alt="@(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : $"Profile image: {profileAvatarName}")">
                 <span class="player-level" data-level="@currentLevel" style="--level-progress: @experienceProgress%">LEVEL @currentLevel</span>
             </button>
@@ -209,8 +209,8 @@
                             data-avatar-item-id="@profileAvatarItemId"
                             data-avatar-name="@profileAvatarName"
                             data-avatar-sprite="@profileAvatarSprite"
-                            data-avatar-color="@(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : profileAvatarColor)"
-                            style="--profile-avatar-color: @profileAvatarColor; --profile-avatar-color-dark: @profileAvatarDarkColor;">
+                            data-avatar-color="@(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : ProfileAvatarColour)"
+                            style="--profile-avatar-color: @ProfileAvatarColour; --profile-avatar-color-dark: @profileAvatarDarkColor;">
                         <img src="@profileAvatarSprite" alt="">
                     </button>
                     <small>Click your image to choose an unlocked fish or object and a background color.</small>
@@ -270,9 +270,9 @@
                 <div class="profile-avatar-dialog-preview" id="profileAvatarDialogPreview">
                     <img id="profileAvatarDialogImage" src="@profileAvatarSprite" alt="">
                 </div>
-                <label class="profile-avatar-color-control" for="profileAvatarColor">
+                <label class="profile-avatar-color-control" for="ProfileAvatarColour">
                     Background color
-                    <input id="profileAvatarColor" type="color" value="@profileAvatarColor">
+                    <input id="ProfileAvatarColour" type="color" value="@ProfileAvatarColour">
                 </label>
                 <p class="profile-avatar-dialog-hint">The second gradient color is darkened automatically.</p>
                 <div class="profile-avatar-options" id="profileAvatarOptions" aria-label="Unlocked fish and objects"></div>

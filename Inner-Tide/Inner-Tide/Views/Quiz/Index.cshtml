@@ -19,7 +19,7 @@
     var profileAvatarType = "";
     var profileAvatarSprite = Url.Content("~/img/placeholder.webp");
     var profileAvatarName = "Default profile image";
-    var profileAvatarColor = "#e9ffff";
+    var ProfileAvatarColour = "#e9ffff";
     var profileAvatarDarkColor = "#4c9bb9";
 
     if (User.Identity?.IsAuthenticated == true) {
@@ -34,10 +34,10 @@
             profileAvatarType = currentUser.ProfileAvatarType ?? "";
             profileAvatarSprite = currentUser.ProfileAvatarSprite ?? profileAvatarSprite;
             profileAvatarName = currentUser.ProfileAvatarName ?? profileAvatarName;
-            if (currentUser.ProfileAvatarColor is { } savedColor
-                && ProfileAvatarColors.IsValidHexColor(savedColor)) {
-                profileAvatarColor = savedColor;
-                profileAvatarDarkColor = ProfileAvatarColors.Darken(savedColor);
+            if (currentUser.ProfileAvatarColour is { } savedColor
+                && ProfileAvatarColours.IsValidHexColor(savedColor)) {
+                ProfileAvatarColour = savedColor;
+                profileAvatarDarkColor = ProfileAvatarColours.Darken(savedColor);
             }
         }
     } else {
@@ -87,7 +87,7 @@
                 </div>
             </div>
             <button class="avatar @(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : "has-custom-image")" type="button"
-                    style="--profile-avatar-color: @profileAvatarColor; --profile-avatar-color-dark: @profileAvatarDarkColor;">
+                    style="--profile-avatar-color: @ProfileAvatarColour; --profile-avatar-color-dark: @profileAvatarDarkColor;">
                 <img src="@profileAvatarSprite" alt="@(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : $"Profile image: {profileAvatarName}")">
                 <span class="player-level" data-level="@currentLevel" style="--level-progress: @experienceProgress%">LEVEL @currentLevel</span>
             </button>

@@ -1,5 +1,5 @@
 namespace Inner_Tide.Services {
-    public static class ProfileAvatarColors {
+    public static class ProfileAvatarColours {
         public static bool IsValidHexColor(string? color) {
             return color is { Length: 7 }
                 && color[0] == '#'

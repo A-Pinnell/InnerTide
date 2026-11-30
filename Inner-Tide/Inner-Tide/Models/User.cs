@@ -62,6 +62,6 @@ namespace Inner_Tide.Models {
         public string? ProfileAvatarName { get; set; }
 
         [StringLength(7)]
-        public string? ProfileAvatarColor { get; set; }
+        public string? ProfileAvatarColour { get; set; }
     }
 }
