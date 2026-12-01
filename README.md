@@ -16,6 +16,7 @@ This current version contains the following functionality:
 - Aquarium: Fish and object shop/inventory panels, server-backed purchases, and fish drag-and-drop between inventory and the aquarium.
 - Aquarium editor and controls: Editor toolbar with layer switching, an inventory panel, Hide mode, and navigation back to the task menu.
 - Quiz: A quiz menu with progress indicators, help, and transitions; the quiz screen has three prompts, five answer choices, previous/next/skip controls, and a fish that marks the selected answer.
+- Settings and presentation: Default/advanced graphics options and music/effects volume sliders that save preferences locally.
 - Help and credits: Help buttons and a credits panel.
 Music and Sound Effects are also included
 
