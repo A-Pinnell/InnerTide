@@ -83,9 +83,7 @@ if (journalEntryText instanceof HTMLElement
 }
 
 async function breakJournalBottle(bottle) {
-    if (!(bottle instanceof HTMLElement)
-        || isReducedMotionEnabled()
-        || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!(bottle instanceof HTMLElement)) {
         return;
     }
 
@@ -295,7 +293,7 @@ document.addEventListener("click", async event => {
         - (historyContainer.clientHeight - targetBounds.height) / 2;
     historyContainer.scrollTo({
         top: scrollTop,
-        behavior: isReducedMotionEnabled() ? "auto" : "smooth"
+        behavior: "smooth"
     });
 });
 

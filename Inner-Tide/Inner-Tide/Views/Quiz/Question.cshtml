@@ -6,13 +6,14 @@
 @{
     var setupQuiz = ViewData["SetupQuiz"] is true;
     var quizQuestions = Model ?? new List<QuizQuestion>();
+    var quizCardColor = ViewData["QuizCardColor"] as string ?? "orange";
     ViewData["Title"] = setupQuiz ? "Getting Started" : "Quiz";
     ViewData["PageStylesheets"] = new[] { "task-menu.css", "quiz-question.css" };
     ViewData["PageScripts"] = new[] { "quiz-question.js" };
 }
 
 <body class="question-page @(setupQuiz ? "setup-quiz-page" : "")">
-    <main class="question-screen" data-setup-quiz="@setupQuiz.ToString().ToLowerInvariant()" data-quiz-reward="@((int?)ViewData["QuizReward"] ?? 0)" data-save-answer-url="@Url.Action("SaveAnswer", "Quiz")" data-quiz-completed-url="@Url.Action("MyInnerTide", "Users", new { from = "quiz" })">
+    <main class="question-screen" data-setup-quiz="@setupQuiz.ToString().ToLowerInvariant()" data-quiz-card-color="@(setupQuiz ? "purple" : quizCardColor)" data-quiz-reward="@((int?)ViewData["QuizReward"] ?? 0)" data-save-answer-url="@Url.Action("SaveAnswer", "Quiz")" data-quiz-completed-url="@Url.Action("MyInnerTide", "Users", new { from = "quiz" })">
         <div class="question-background"></div>
         <section class="question-copy">
             <p class="question-number">

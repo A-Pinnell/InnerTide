@@ -126,11 +126,22 @@
                 <button class="tab active" type="button" data-period="daily"><span class="tab-label">Daily</span></button>
                 <button class="tab" type="button" data-period="weekly"><span class="tab-label">Weekly</span></button>
             </div>
-            <div class="task-scroll is-loading" id="task-scroll">
-                <img class="task-loading-indicator" id="taskLoadingIndicator" src="/img/loading.gif" alt="Loading tasks">
-                <div class="task-list" id="task-list" data-complete-url="@Url.Action("CompleteTask", "Home")"></div>
+            <div class="task-scroll-frame">
+                <div class="task-scroll is-loading" id="task-scroll">
+                    <img class="task-loading-indicator" id="taskLoadingIndicator" src="/img/loading.gif" alt="Loading tasks">
+                    <div class="task-list" id="task-list" data-complete-url="@Url.Action("CompleteTask", "Home")"></div>
+                </div>
             </div>
         </section>
+        <svg id="taskScrollScrollbar" class="task-scrollbar" viewBox="0 0 100 100"
+             preserveAspectRatio="none">
+            <path class="task-scrollbar-hit-area" pathLength="1000"
+                  d="M 0 0 C 55 0 100 0 100 4 L 100 96 C 100 100 55 100 0 100" />
+            <path class="task-scrollbar-track" pathLength="1000"
+                  d="M 0 0 C 55 0 100 0 100 4 L 100 96 C 100 100 55 100 0 100" />
+            <path id="taskScrollScrollbarThumb" class="task-scrollbar-thumb" pathLength="1000"
+                  d="M 0 0 C 55 0 100 0 100 4 L 100 96 C 100 100 55 100 0 100" />
+        </svg>
 
         <section class="options-panel" id="optionsPanel" inert hidden>
             <button class="options-panel-close" id="optionsCloseButton" type="button">
@@ -152,17 +163,6 @@
                         <label class="graphical-option">
                             <input type="radio" name="graphicalPresentation" value="advanced">
                             <span>Advanced</span>
-                        </label>
-                    </fieldset>
-                    <fieldset class="graphical-presentation">
-                        <legend>Reduce Motion</legend>
-                        <label class="graphical-option">
-                            <input type="radio" name="reduceMotion" value="on">
-                            <span>On</span>
-                        </label>
-                        <label class="graphical-option">
-                            <input type="radio" name="reduceMotion" value="off">
-                            <span>Off</span>
                         </label>
                     </fieldset>
                     <fieldset class="graphical-presentation mobile-letterboxed-setting">
@@ -201,19 +201,18 @@
                 <summary>Account Settings</summary>
                 <div class="account-avatar-setting">
                     <span>Profile image</span>
-                    <button class="account-profile-avatar @(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : "has-custom-image")"
+                    <button class="options-back account-profile-avatar @(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : "has-custom-image")"
                             id="accountProfileAvatarPreview"
                             type="button"
-                            aria-label="Choose profile image"
                             data-avatar-type="@profileAvatarType"
                             data-avatar-item-id="@profileAvatarItemId"
                             data-avatar-name="@profileAvatarName"
                             data-avatar-sprite="@profileAvatarSprite"
                             data-avatar-color="@(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : ProfileAvatarColour)"
                             style="--profile-avatar-color: @ProfileAvatarColour; --profile-avatar-color-dark: @profileAvatarDarkColor;">
-                        <img src="@profileAvatarSprite" alt="">
+                        <span>Edit Profile Picture</span>
                     </button>
-                    <small>Click your image to choose an unlocked fish or object and a background color.</small>
+                    <small>Choose an unlocked fish or object and customize its background color.</small>
                 </div>
                 <form asp-controller="Users" asp-action="UpdateAccountSettings" method="post">
                     <label>
@@ -256,7 +255,16 @@
                 </div>
             </details>
         </section>
-        <dialog class="profile-avatar-dialog" id="profileAvatarDialog" aria-labelledby="profileAvatarHeading">
+        <svg id="optionsPanelScrollbar" class="task-scrollbar options-scrollbar" viewBox="0 0 100 100"
+             preserveAspectRatio="none">
+            <path class="task-scrollbar-hit-area"
+                  d="M 0 0 C 55 0 100 2 100 4 L 100 96 C 100 98 55 100 0 100" />
+            <path class="task-scrollbar-track"
+                  d="M 0 0 C 55 0 100 2 100 4 L 100 96 C 100 98 55 100 0 100" />
+            <path id="optionsPanelScrollbarThumb" class="task-scrollbar-thumb"
+                  d="M 0 0 C 55 0 100 2 100 4 L 100 96 C 100 98 55 100 0 100" />
+        </svg>
+        <dialog class="profile-avatar-dialog" id="profileAvatarDialog">
             <form id="profileAvatarForm"
                   asp-controller="Users"
                   asp-action="UpdateProfileAvatar"
@@ -265,20 +273,30 @@
                 @Html.AntiForgeryToken()
                 <header class="profile-avatar-dialog-header">
                     <h2 id="profileAvatarHeading">Choose a profile image</h2>
-                    <button id="profileAvatarClose" type="button" aria-label="Close profile image picker">×</button>
+                    <button id="profileAvatarClose" type="button">×</button>
                 </header>
-                <div class="profile-avatar-dialog-preview" id="profileAvatarDialogPreview">
-                    <img id="profileAvatarDialogImage" src="@profileAvatarSprite" alt="">
+                <div class="profile-avatar-editor">
+                    <section class="profile-avatar-controls">
+                        <div class="profile-avatar-dialog-preview" id="profileAvatarDialogPreview">
+                            <img id="profileAvatarDialogImage" src="@profileAvatarSprite" alt="">
+                        </div>
+                        <label class="profile-avatar-color-control" for="ProfileAvatarColour">
+                            Background color
+                            <input id="ProfileAvatarColour" type="color" value="@ProfileAvatarColour">
+                        </label>
+                        <p class="profile-avatar-dialog-hint">The second gradient color is darkened automatically.</p>
+                        <label class="profile-avatar-scale-control" for="ProfileAvatarScale">
+                            <span>Image size <output id="profileAvatarScaleValue" for="ProfileAvatarScale">100%</output></span>
+                            <input id="ProfileAvatarScale" type="range" min="50" max="150" step="5" value="100">
+                        </label>
+                    </section>
+                    <section class="profile-avatar-collection">
+                        <h3>Your collection</h3>
+                        <div class="profile-avatar-options" id="profileAvatarOptions"></div>
+                    </section>
                 </div>
-                <label class="profile-avatar-color-control" for="ProfileAvatarColour">
-                    Background color
-                    <input id="ProfileAvatarColour" type="color" value="@ProfileAvatarColour">
-                </label>
-                <p class="profile-avatar-dialog-hint">The second gradient color is darkened automatically.</p>
-                <div class="profile-avatar-options" id="profileAvatarOptions" aria-label="Unlocked fish and objects"></div>
-                <p class="profile-avatar-status" id="profileAvatarStatus" role="status" aria-live="polite"></p>
+                <p class="profile-avatar-status" id="profileAvatarStatus"></p>
                 <footer class="profile-avatar-dialog-actions">
-                    <button class="options-back" id="profileAvatarReset" type="button">Choose default image</button>
                     <button class="options-back" id="profileAvatarSave" type="button">Save profile image</button>
                 </footer>
             </form>
@@ -352,18 +370,18 @@
         @await Html.PartialAsync("_HelpPopup")
     </main>
     <section class="aquarium-selector" id="aquariumSelector" hidden inert>
-        <button class="help-button aquarium-selector-help-button" type="button" aria-label="Open Tide Guide">
+        <button class="help-button aquarium-selector-help-button" type="button">
             <img src="img/help_icon.png" alt="">
         </button>
         <aside class="aquarium-selector-rail">
-            <button class="aquarium-selector-close" id="aquariumSelectorClose" type="button" aria-label="Close aquarium list">
+            <button class="aquarium-selector-close" id="aquariumSelectorClose" type="button">
                 <img src="img/close_icon.png" alt="">
             </button>
             <div class="aquarium-selector-rail-title">
                 <span>SELECT</span>
                 <strong>TANKS</strong>
             </div>
-            <nav class="aquarium-selector-numbers" id="aquariumSelectorNumbers" aria-label="Aquarium numbers"></nav>
+            <nav class="aquarium-selector-numbers" id="aquariumSelectorNumbers"></nav>
         </aside>
         <header class="aquarium-selector-header">
             <div>
@@ -385,7 +403,7 @@
             </div>
         </div>
     </section>
-    <button class="help-button" id="taskMenuHelpButton" type="button" aria-label="Open Tide Guide">
+    <button class="help-button" id="taskMenuHelpButton" type="button">
         <img src="img/help_icon.png" alt="">
     </button>
     <dialog class="task-regeneration-dialog" id="regenerateTasksDialog">

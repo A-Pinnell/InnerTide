@@ -451,11 +451,6 @@ if (document.body.classList.contains("journal-menu-page")
             throw new Error("The Journal menu requires its text background panel.");
         }
 
-        if (isReducedMotionEnabled()) {
-            document.body.classList.add("journal-menu-revealed");
-            return;
-        }
-
         document.body.classList.add("journal-menu-revealed");
     }, { once: true });
 }
@@ -477,9 +472,7 @@ if (document.documentElement.classList.contains("journal-aquarium-transition-pen
         document.body.classList.remove("journal-aquarium-returning");
     };
 
-    if (isReducedMotionEnabled()) {
-        document.body.classList.remove("journal-aquarium-returning");
-    } else if (aquariumMain) {
+    if (aquariumMain) {
         aquariumMain.addEventListener("transitionend", finishJournalAquariumTransition);
     }
 
@@ -496,6 +489,125 @@ const bedIcon = '<svg viewBox="0 0 64 48"><path d="M5 8h8v17h46v17h-6v-6H11v6H5V
 const taskList = document.querySelector("#task-list");
 const taskScroll = document.querySelector("#task-scroll");
 const taskLoadingIndicator = document.querySelector("#taskLoadingIndicator");
+const taskScrollScrollbar = document.querySelector("#taskScrollScrollbar");
+const optionsPanel = document.querySelector("#optionsPanel");
+const optionsPanelScrollbar = document.querySelector("#optionsPanelScrollbar");
+const taskScrollPanel = document.querySelector(".task-panel");
+
+function setupCustomScrollbar(scrollElement, scrollbar, shapeElement, contentElement, observeDetails = false) {
+    const hitArea = scrollbar?.querySelector(".task-scrollbar-hit-area");
+    const track = scrollbar?.querySelector(".task-scrollbar-track");
+    const thumb = scrollbar?.querySelector(".task-scrollbar-thumb");
+    if (!(scrollElement instanceof HTMLElement)
+        || !(scrollbar instanceof SVGSVGElement)
+        || !(shapeElement instanceof HTMLElement)
+        || !(contentElement instanceof HTMLElement)
+        || !(hitArea instanceof SVGPathElement)
+        || !(track instanceof SVGPathElement)
+        || !(thumb instanceof SVGPathElement)) {
+        return;
+    }
+
+    function updateScrollbar() {
+        const maxScroll = Math.max(0, scrollElement.scrollHeight - scrollElement.clientHeight);
+        const scrollRatio = maxScroll > 0
+            ? Math.max(0, Math.min(1, scrollElement.scrollTop / maxScroll))
+            : 0;
+        const trackLength = track.getTotalLength();
+        if (trackLength <= 0) return;
+
+        scrollbar.classList.toggle("has-overflow", maxScroll > 0);
+        scrollbar.style.visibility = maxScroll > 0 ? "visible" : "hidden";
+        if (maxScroll <= 0) return;
+
+        const thumbLength = Math.min(
+            trackLength,
+            Math.max(trackLength * 0.06, (scrollElement.clientHeight / scrollElement.scrollHeight) * trackLength * 0.7)
+        );
+        const thumbStart = scrollRatio * (trackLength - thumbLength);
+        const sampleCount = Math.max(2, Math.ceil(thumbLength / 1.5));
+        const points = [];
+        for (let index = 0; index <= sampleCount; index++) {
+            const point = track.getPointAtLength(thumbStart + (thumbLength * index) / sampleCount);
+            points.push(`${index === 0 ? "M" : "L"} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`);
+        }
+        thumb.setAttribute("d", points.join(" "));
+    }
+
+    function updateScrollbarShape() {
+        const height = scrollbar.clientHeight;
+        if (height <= 0) return;
+
+        const cornerRadius = Number.parseFloat(getComputedStyle(shapeElement).borderTopRightRadius);
+        const cornerPercent = Math.min(50, Math.max(0, (cornerRadius / height) * 100));
+        const cornerEnd = Number(cornerPercent.toFixed(2));
+        const cornerStart = Number((100 - cornerPercent).toFixed(2));
+        const cornerControl = Number((cornerPercent * 0.5523).toFixed(2));
+        const path = `M 0 0 C 55 0 100 ${cornerControl} 100 ${cornerEnd} L 100 ${cornerStart} C 100 ${100 - cornerControl} 55 100 0 100`;
+        hitArea.setAttribute("d", path);
+        track.setAttribute("d", path);
+        thumb.setAttribute("d", path);
+    }
+
+    let dragStartY = 0;
+    let dragStartScrollTop = 0;
+
+    scrollElement.addEventListener("scroll", updateScrollbar, { passive: true });
+    window.addEventListener("resize", () => {
+        updateScrollbarShape();
+        updateScrollbar();
+    });
+    scrollbar.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
+
+        const maxScroll = Math.max(0, scrollElement.scrollHeight - scrollElement.clientHeight);
+        const bounds = scrollbar.getBoundingClientRect();
+        if (maxScroll <= 0 || bounds.height <= 0) return;
+
+        event.preventDefault();
+        if (event.target !== thumb) {
+            const clickRatio = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
+            scrollElement.scrollTop = clickRatio * maxScroll;
+        }
+
+        dragStartY = event.clientY;
+        dragStartScrollTop = scrollElement.scrollTop;
+        scrollbar.setPointerCapture(event.pointerId);
+    });
+    scrollbar.addEventListener("pointermove", event => {
+        if (!scrollbar.hasPointerCapture(event.pointerId)) return;
+
+        const maxScroll = Math.max(0, scrollElement.scrollHeight - scrollElement.clientHeight);
+        const bounds = scrollbar.getBoundingClientRect();
+        if (maxScroll <= 0 || bounds.height <= 0) return;
+
+        const scrollDelta = ((event.clientY - dragStartY) / bounds.height) * maxScroll;
+        scrollElement.scrollTop = Math.max(0, Math.min(maxScroll, dragStartScrollTop + scrollDelta));
+    });
+
+    const mutationObserver = new MutationObserver(updateScrollbar);
+    const mutationOptions = { childList: true, subtree: true, characterData: true };
+    if (observeDetails) {
+        mutationOptions.attributes = true;
+        mutationOptions.attributeFilter = ["open"];
+        contentElement.querySelectorAll("details").forEach(details => {
+            details.addEventListener("toggle", updateScrollbar);
+        });
+    }
+    mutationObserver.observe(contentElement, mutationOptions);
+    const resizeObserver = new ResizeObserver(updateScrollbar);
+    resizeObserver.observe(scrollElement);
+    resizeObserver.observe(contentElement);
+    if (observeDetails) {
+        contentElement.querySelectorAll("details").forEach(details => resizeObserver.observe(details));
+    }
+    updateScrollbarShape();
+    updateScrollbar();
+}
+
+setupCustomScrollbar(taskScroll, taskScrollScrollbar, taskScrollPanel, taskList);
+setupCustomScrollbar(optionsPanel, optionsPanelScrollbar, taskScrollPanel, optionsPanel, true);
+
 const taskCompletionUrl = taskList?.dataset.completeUrl;
 const taskRequestVerificationToken = document.querySelector('#regenerateTasksForm input[name="__RequestVerificationToken"]')?.value;
 const tabsContainer = document.querySelector(".tabs");
@@ -503,12 +615,10 @@ const gameShell = document.querySelector(".game-shell");
 const settingsButton = document.querySelector("#settingsButton");
 const creditsButton = document.querySelector("#creditsButton");
 const taskPanel = document.querySelector(".task-panel");
-const optionsPanel = document.querySelector("#optionsPanel");
 const optionsCloseButton = document.querySelector("#optionsCloseButton");
 const creditsPanel = document.querySelector("#creditsPanel");
 const creditsCloseButton = document.querySelector("#creditsCloseButton");
 const graphicalPresentationOptions = document.querySelectorAll('input[name="graphicalPresentation"]');
-const reduceMotionOptions = document.querySelectorAll('input[name="reduceMotion"]');
 const mobileLetterboxedOptions = document.querySelectorAll('input[name="letterboxed"]');
 const elementsToggle = document.querySelector(".elements-toggle");
 const aquariumPanel = document.querySelector("#elements-panel");
@@ -525,7 +635,6 @@ const aquariumListButton = document.querySelector(".elements-list");
 const aquariumSelector = document.querySelector("#aquariumSelector");
 const coinStorageKey = "innerTide.coinBalance";
 const graphicalPresentationKey = "innerTide.graphicalPresentation";
-const reduceMotionKey = "innerTide.reduceMotion";
 const mobileLetterboxedKey = "innerTide.mobileLetterboxed";
 const musicVolumeStorageKey = "innerTide.musicVolume";
 const sfxVolumeStorageKey = "innerTide.sfxVolume";
@@ -657,15 +766,26 @@ const profileAvatarOptions = document.querySelector("#profileAvatarOptions");
 const profileAvatarDialogPreview = document.querySelector("#profileAvatarDialogPreview");
 const profileAvatarDialogImage = document.querySelector("#profileAvatarDialogImage");
 const ProfileAvatarColour = document.querySelector("#ProfileAvatarColour");
+const profileAvatarScale = document.querySelector("#ProfileAvatarScale");
+const profileAvatarScaleValue = document.querySelector("#profileAvatarScaleValue");
 const profileAvatarStatus = document.querySelector("#profileAvatarStatus");
 const profileAvatarForm = document.querySelector("#profileAvatarForm");
 const profileAvatarSave = document.querySelector("#profileAvatarSave");
-const profileAvatarReset = document.querySelector("#profileAvatarReset");
 const profileAvatarClose = document.querySelector("#profileAvatarClose");
+const profileAvatarScaleStorageKey = "profileAvatarScale";
+const storedProfileAvatarScale = Number.parseInt(localStorage.getItem(profileAvatarScaleStorageKey), 10);
+const initialProfileAvatarScale = Number.isInteger(storedProfileAvatarScale)
+    && storedProfileAvatarScale >= 50 && storedProfileAvatarScale <= 150
+    ? storedProfileAvatarScale
+    : 100;
+
+document.querySelectorAll(".avatar.has-custom-image, .account-profile-avatar.has-custom-image")
+    .forEach(element => element.style.setProperty("--profile-avatar-scale", String(initialProfileAvatarScale / 100)));
 
 if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
     && profileAvatarDialogPreview && profileAvatarDialogImage && ProfileAvatarColour
-    && profileAvatarStatus && profileAvatarForm && profileAvatarSave && profileAvatarReset && profileAvatarClose) {
+    && profileAvatarScale && profileAvatarScaleValue && profileAvatarStatus
+    && profileAvatarForm && profileAvatarSave && profileAvatarClose) {
     const defaultProfileAvatar = {
         type: "default",
         itemId: "",
@@ -674,6 +794,7 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
     };
     let availableProfileAvatars = [defaultProfileAvatar];
     let selectedProfileAvatar = defaultProfileAvatar;
+    let selectedProfileAvatarScale = 100;
     let profileAvatarOptionsLoaded = false;
 
     function darkenProfileAvatarColour(color) {
@@ -687,7 +808,7 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
         ).join("")}`;
     }
 
-    function setAvatarImage(element, avatar, color) {
+    function setAvatarImage(element, avatar, color, scale = 100) {
         const image = element.querySelector("img");
         image.src = avatar.sprite;
         image.alt = avatar.type === "default" ? "" : `Profile image: ${avatar.name}`;
@@ -695,24 +816,31 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
         if (avatar.type === "default") {
             element.style.removeProperty("--profile-avatar-color");
             element.style.removeProperty("--profile-avatar-color-dark");
+            element.style.removeProperty("--profile-avatar-scale");
             return;
         }
 
         element.style.setProperty("--profile-avatar-color", color);
         element.style.setProperty("--profile-avatar-color-dark", darkenProfileAvatarColour(color));
+        element.style.setProperty("--profile-avatar-scale", String(scale / 100));
     }
 
     function updateProfileAvatarPreview() {
         const color = ProfileAvatarColour.value;
-        setAvatarImage(profileAvatarDialogPreview, selectedProfileAvatar, color);
+        const scale = Number(profileAvatarScale.value);
+        selectedProfileAvatarScale = scale;
+        profileAvatarScaleValue.value = `${scale}%`;
+        setAvatarImage(profileAvatarDialogPreview, selectedProfileAvatar, color, scale);
         ProfileAvatarColour.disabled = selectedProfileAvatar.type === "default";
+        profileAvatarScale.disabled = selectedProfileAvatar.type === "default";
     }
 
     function selectProfileAvatar(avatar) {
         selectedProfileAvatar = avatar;
+        if (avatar.type === "default") profileAvatarScale.value = "100";
         profileAvatarOptions.querySelectorAll(".profile-avatar-option").forEach(button => {
-            button.setAttribute("aria-pressed", String(button.dataset.avatarType === avatar.type
-                && button.dataset.avatarItemId === avatar.itemId));
+            button.classList.toggle("is-selected", button.dataset.avatarType === avatar.type
+                && button.dataset.avatarItemId === avatar.itemId);
         });
         updateProfileAvatarPreview();
     }
@@ -723,6 +851,7 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
                 && avatar.itemId === (accountProfileAvatarPreview.dataset.avatarItemId || "")
         ) || defaultProfileAvatar;
         ProfileAvatarColour.value = accountProfileAvatarPreview.dataset.avatarColor || "#e9ffff";
+        profileAvatarScale.value = String(initialProfileAvatarScale);
         selectProfileAvatar(currentAvatar);
         profileAvatarStatus.textContent = availableProfileAvatars.length === 1
             ? "No unlocked fish or objects are in your collection yet."
@@ -738,10 +867,6 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
             button.className = "profile-avatar-option";
             button.dataset.avatarType = avatar.type;
             button.dataset.avatarItemId = avatar.itemId;
-            button.setAttribute("aria-label", avatar.type === "default"
-                ? "Default profile image"
-                : `${avatar.type === "fish" ? "Fish" : "Object"}: ${avatar.name}`);
-            button.setAttribute("aria-pressed", "false");
 
             const image = document.createElement("img");
             image.src = avatar.sprite;
@@ -792,7 +917,7 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
     });
 
     ProfileAvatarColour.addEventListener("input", updateProfileAvatarPreview);
-    profileAvatarReset.addEventListener("click", () => selectProfileAvatar(defaultProfileAvatar));
+    profileAvatarScale.addEventListener("input", updateProfileAvatarPreview);
     profileAvatarClose.addEventListener("click", () => profileAvatarDialog.close());
     profileAvatarDialog.addEventListener("click", event => {
         if (event.target === profileAvatarDialog) profileAvatarDialog.close();
@@ -819,13 +944,15 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
                 sprite: savedAvatar.sprite || defaultProfileAvatar.sprite
             };
             const color = savedAvatar.color || "#e9ffff";
-            document.querySelectorAll(".avatar").forEach(element => setAvatarImage(element, avatar, color));
+            const scale = selectedProfileAvatar.type === "default" ? 100 : selectedProfileAvatarScale;
+            localStorage.setItem(profileAvatarScaleStorageKey, String(scale));
+            document.querySelectorAll(".avatar").forEach(element => setAvatarImage(element, avatar, color, scale));
             accountProfileAvatarPreview.dataset.avatarType = avatar.type === "default" ? "" : avatar.type;
             accountProfileAvatarPreview.dataset.avatarItemId = avatar.itemId;
             accountProfileAvatarPreview.dataset.avatarName = avatar.name;
             accountProfileAvatarPreview.dataset.avatarSprite = avatar.sprite;
             accountProfileAvatarPreview.dataset.avatarColor = avatar.type === "default" ? "" : color;
-            setAvatarImage(accountProfileAvatarPreview, avatar, color);
+            setAvatarImage(accountProfileAvatarPreview, avatar, color, scale);
             profileAvatarDialog.close();
         } catch (error) {
             console.error("Could not save profile avatar.", error);
@@ -978,11 +1105,6 @@ if (regenerateTasksButton) {
 
     function closeRegenerationDialogWithAnimation() {
         if (!regenerateTasksDialog.open) {
-            return Promise.resolve();
-        }
-
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            regenerateTasksDialog.close();
             return Promise.resolve();
         }
 
@@ -1313,7 +1435,7 @@ function animateCoinSpend(amount, destination, nextBalance, flightContainer = do
         return Promise.resolve(true);
     }
 
-    if (typeof Element.prototype.animate !== "function" || isReducedMotionEnabled()) {
+    if (typeof Element.prototype.animate !== "function") {
         coinChangeAnimationRunning = false;
         coinChangeTargetBalance = null;
         setCoinBalanceImmediately(nextBalance);
@@ -1425,17 +1547,6 @@ if (document.body.classList.contains("users-page") || document.body.classList.co
     if (localStorage.getItem("innerTide.graphicalPresentation") === "advanced") {
         document.documentElement.classList.add("graphical-advanced");
     }
-    const motionPreference = localStorage.getItem("innerTide.reduceMotion");
-    if (motionPreference !== null) {
-        document.documentElement.classList.add("motion-preference-set");
-        if (motionPreference === "true") {
-            document.documentElement.classList.add("reduced-motion", "reduced-motion-entering");
-            document.documentElement.classList.remove("graphical-advanced");
-            localStorage.setItem("innerTide.graphicalPresentation", "default");
-        }
-    } else if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        document.documentElement.classList.add("reduced-motion", "reduced-motion-entering");
-    }
 }
 
 if (document.body.classList.contains("task-menu-page")) {
@@ -1517,8 +1628,6 @@ function playAquariumMenuSound(opening) {
 }
 
 function playSideTabEntranceSound() {
-    if (isReducedMotionEnabled()) return;
-
     const sound = registerAudioPlayer(
         new Audio(`${soundPathPrefix}Slide.mp3`),
         "sfx"
@@ -1526,10 +1635,6 @@ function playSideTabEntranceSound() {
     sound.play().catch(error => {
         console.error("Unable to play side tab entrance sound.", error);
     });
-}
-
-function isReducedMotionEnabled() {
-    return document.documentElement.classList.contains("reduced-motion");
 }
 
 function navigateAfterJournalHeaderAnimation(element, animationName, destination, startTransition) {
@@ -1572,71 +1677,6 @@ function navigateAfterJournalHeaderAnimation(element, animationName, destination
     timeoutId = window.setTimeout(() => finish(), fallbackDelay);
 }
 
-function syncRippleMotion() {
-    const svg = document.querySelector("#background-water-ripple")?.ownerSVGElement;
-    if (!svg) return;
-
-    if (isReducedMotionEnabled()) {
-        svg.pauseAnimations();
-    } else {
-        svg.unpauseAnimations();
-    }
-}
-
-function setReducedMotion(enabled) {
-    const root = document.documentElement;
-    root.classList.add("motion-preference-set");
-    root.classList.toggle("reduced-motion", enabled);
-    localStorage.setItem(reduceMotionKey, String(enabled));
-
-    if (enabled) {
-        root.classList.remove("graphical-advanced");
-        localStorage.setItem(graphicalPresentationKey, "default");
-        graphicalPresentationOptions.forEach(option => {
-            option.checked = option.value === "default";
-            option.disabled = option.value === "advanced";
-        });
-    } else {
-        graphicalPresentationOptions.forEach(option => {
-            option.disabled = false;
-        });
-    }
-}
-
-let reducedMotionTransitionTimeout;
-
-function fadeThroughBlack(update) {
-    if (!isReducedMotionEnabled()) {
-        update();
-        return;
-    }
-
-    window.clearTimeout(reducedMotionTransitionTimeout);
-    document.documentElement.classList.add("reduced-motion-transitioning");
-    reducedMotionTransitionTimeout = window.setTimeout(() => {
-        update();
-        window.requestAnimationFrame(() => {
-            document.documentElement.classList.remove("reduced-motion-transitioning");
-        });
-    }, 180);
-}
-
-function navigateWithReducedMotion(destination) {
-    if (!isReducedMotionEnabled()) return false;
-
-    document.documentElement.classList.add("reduced-motion-transitioning");
-    window.setTimeout(() => window.location.assign(destination), 180);
-    return true;
-}
-
-if (document.documentElement.classList.contains("reduced-motion-entering")) {
-    window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => {
-            document.documentElement.classList.remove("reduced-motion-entering");
-        });
-    });
-}
-
 document.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!(event.target instanceof Element)) return;
@@ -1664,11 +1704,6 @@ document.addEventListener("click", event => {
         }
 
         destination.searchParams.set("from", "journal-index");
-        if (isReducedMotionEnabled() || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            window.location.assign(destination.href);
-            return;
-        }
-
         navigateAfterJournalHeaderAnimation(
             journalHeading,
             "journal-header-slide-up",
@@ -1688,11 +1723,6 @@ document.addEventListener("click", event => {
         }
 
         destination.searchParams.set("from", "journal-create");
-        if (isReducedMotionEnabled() || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            window.location.assign(destination.href);
-            return;
-        }
-
         navigateAfterJournalHeaderAnimation(
             journalHeading,
             "journal-header-slide-up",
@@ -1706,31 +1736,26 @@ document.addEventListener("click", event => {
         event.preventDefault();
         destination.searchParams.set("from", "journal");
         if (document.body.classList.contains("journal-aquarium-exiting")) return;
-        const reducedMotion = isReducedMotionEnabled();
-        const duration = reducedMotion ? 180 : 850;
-        if (reducedMotion) {
-            document.documentElement.classList.add("reduced-motion-transitioning");
-        } else {
-            const journalBackgroundPosition = getComputedStyle(document.body).backgroundPosition;
-            document.body.style.animation = "none";
-            document.body.style.backgroundPosition = journalBackgroundPosition;
-            document.body.offsetWidth;
-            document.body.style.transition = "background-position .85s cubic-bezier(.76, 0, .24, 1)";
-            document.body.classList.add("journal-aquarium-exiting");
-            window.requestAnimationFrame(() => {
-                const backgroundTileSize = Math.max(window.innerWidth, window.innerHeight);
-                document.body.style.backgroundPosition = journalBackgroundPosition
-                    .split(",")
-                    .map(position => {
-                        const [x, y] = position.trim().split(/\s+/).map(parseFloat);
-                        return `${Math.round(x / backgroundTileSize) * backgroundTileSize}px ${Math.round(y / backgroundTileSize) * backgroundTileSize}px`;
-                    })
-                    .join(", ");
-            });
-        }
+        const duration = 850;
+        const journalBackgroundPosition = getComputedStyle(document.body).backgroundPosition;
+        document.body.style.animation = "none";
+        document.body.style.backgroundPosition = journalBackgroundPosition;
+        document.body.offsetWidth;
+        document.body.style.transition = "background-position .85s cubic-bezier(.76, 0, .24, 1)";
+        document.body.classList.add("journal-aquarium-exiting");
+        window.requestAnimationFrame(() => {
+            const backgroundTileSize = Math.max(window.innerWidth, window.innerHeight);
+            document.body.style.backgroundPosition = journalBackgroundPosition
+                .split(",")
+                .map(position => {
+                    const [x, y] = position.trim().split(/\s+/).map(parseFloat);
+                    return `${Math.round(x / backgroundTileSize) * backgroundTileSize}px ${Math.round(y / backgroundTileSize) * backgroundTileSize}px`;
+                })
+                .join(", ");
+        });
         Promise.all([
             fadeOutAudioPlayer(journalMusicPlayer, duration),
-            new Promise(resolve => window.setTimeout(resolve, duration + (reducedMotion ? 0 : 100)))
+            new Promise(resolve => window.setTimeout(resolve, duration + 100))
         ]).then(() => window.location.assign(destination.href));
         return;
     }
@@ -1738,13 +1763,8 @@ document.addEventListener("click", event => {
     if (document.body.classList.contains("aquarium-page") && link.closest(".task-tab")) {
         event.preventDefault();
         destination.searchParams.set("from", "aquarium");
-        const reducedMotion = isReducedMotionEnabled();
-        const duration = reducedMotion ? 180 : 950;
-        if (reducedMotion) {
-            document.documentElement.classList.add("reduced-motion-transitioning");
-        } else {
-            document.body.classList.add("task-menu-transition");
-        }
+        const duration = 950;
+        document.body.classList.add("task-menu-transition");
 
         Promise.all([
             fadeOutAquariumMusic(duration),
@@ -1757,13 +1777,8 @@ document.addEventListener("click", event => {
         if (document.body.classList.contains("aquarium-journal-exiting")) return;
 
         destination.searchParams.set("from", "aquarium-journal");
-        const reducedMotion = isReducedMotionEnabled();
-        const duration = reducedMotion ? 180 : 850;
-        if (reducedMotion) {
-            document.documentElement.classList.add("reduced-motion-transitioning");
-        } else {
-            document.body.classList.add("aquarium-journal-exiting");
-        }
+        const duration = 850;
+        document.body.classList.add("aquarium-journal-exiting");
 
         Promise.all([
             fadeOutAquariumMusic(duration),
@@ -1775,28 +1790,7 @@ document.addEventListener("click", event => {
         event.preventDefault();
         sessionStorage.setItem("innerTide.quizExitTransition", "true");
         questionScreen?.classList.add("quiz-exiting");
-        const reducedMotion = isReducedMotionEnabled();
-        if (reducedMotion) {
-            navigateWithReducedMotion(link.href);
-            return;
-        }
-
         window.setTimeout(() => window.location.assign(link.href), 350);
         return;
     }
-    if (!isReducedMotionEnabled()) return;
-
-    if (document.body.classList.contains("question-page")) {
-        playElementsTransitionSound("out");
-    } else if (document.body.classList.contains("quiz-menu-page") && link.classList.contains("quiz-card")) {
-        playElementsTransitionSound("in");
-    }
-    if (link.closest(".task-tab")) {
-        destination.searchParams.set("from", "aquarium");
-    } else if (link.classList.contains("nav-task")) {
-        destination.searchParams.set("from", "quiz");
-    }
-
-    event.preventDefault();
-    navigateWithReducedMotion(destination.href);
 }, true);

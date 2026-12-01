@@ -31,20 +31,16 @@ if (setupResultProgressBars.length > 0) {
         });
     }
 
-    if (isReducedMotionEnabled()) {
-        renderProgressBars(1);
-    } else {
-        const duration = 900;
-        const startTime = performance.now();
+    const duration = 900;
+    const startTime = performance.now();
 
-        function animateProgressBars(now) {
-            const linearProgress = Math.min(1, (now - startTime) / duration);
-            renderProgressBars(1 - Math.pow(1 - linearProgress, 3));
-            if (linearProgress < 1) window.requestAnimationFrame(animateProgressBars);
-        }
-
-        window.requestAnimationFrame(animateProgressBars);
+    function animateProgressBars(now) {
+        const linearProgress = Math.min(1, (now - startTime) / duration);
+        renderProgressBars(1 - Math.pow(1 - linearProgress, 3));
+        if (linearProgress < 1) window.requestAnimationFrame(animateProgressBars);
     }
+
+    window.requestAnimationFrame(animateProgressBars);
 }
 
 const innerTideCategories = Array.from(document.querySelectorAll(".setup-results-category[data-category-name]"))
@@ -232,10 +228,6 @@ function renderRanking(categories) {
 
         const track = document.createElement("div");
         track.className = "setup-results-ranking-track";
-        track.setAttribute("role", "img");
-        track.setAttribute("aria-label", !isNewTopStrength
-            ? `${category.name}: ${category.value}%`
-            : `${category.name}: ${category.previous}% previously, ${category.value}% currently`);
         const fill = document.createElement("span");
         fill.className = "setup-results-ranking-fill";
         fill.style.width = `${category.value}%`;
@@ -275,9 +267,6 @@ function renderCategoryComparison(categories) {
     comparison.setAttribute("viewBox", `0 0 ${chartWidth} ${height}`);
     comparison.setAttribute("width", String(chartWidth));
     comparison.setAttribute("height", String(height));
-    comparison.setAttribute("role", "img");
-    comparison.setAttribute("aria-label", `Category comparison bar chart: ${categories.map(category => `${category.name} ${category.value}%`).join(", ")}`);
-
     [0, 20, 40, 60, 80, 100].forEach(value => {
         const y = baseline - (value / 100) * plotHeight;
         comparison.appendChild(createSvgElement("line", {

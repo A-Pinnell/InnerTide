@@ -3,6 +3,7 @@ let fishList = [];
 let aquariumTiltBaseline = null;
 let latestAquariumTiltReading = null;
 let aquariumTiltX = 0;
+let aquariumCameraZoomActive = false;
 let aquariumFoodPellets = [];
 let heldFeedingPelletType = null;
 let dropFeedingPellet = null;
@@ -30,6 +31,13 @@ window.setAquariumTilt = function (x, _y, orientation) {
 
     if (!Number.isFinite(x) || !Number.isFinite(orientation)) return;
     latestAquariumTiltReading = { x, orientation };
+    if (aquariumCameraZoomActive) {
+        aquariumTiltBaseline = { x, orientation };
+        aquariumTiltX = 0;
+        document.querySelector("#aquarium")?.style.setProperty("--aquarium-roll-angle", "0deg");
+        return;
+    }
+
     if (aquariumTiltBaseline === null || aquariumTiltBaseline.orientation !== orientation) {
         aquariumTiltBaseline = { x, orientation };
         aquariumTiltX = 0;
@@ -133,7 +141,6 @@ function updateAquariumObjectGridSizing() {
         drag.preview.style.setProperty("--object-grid-image-height", `${artCellSize * drag.dimensions.height}px`);
         drag.preview.style.setProperty("--object-grid-cell-width", `${metrics.cellSize}px`);
         drag.preview.style.setProperty("--object-grid-cell-height", `${metrics.cellSize}px`);
-        drag.preview.style.setProperty("--sand-castle-offset", `${-98 * metrics.height / 1080}px`);
         if (drag.lastPointer) updateObjectDragPreview(drag.lastPointer);
     }
 }
@@ -531,7 +538,6 @@ if (taskMenuLink) {
             destination.searchParams.set("aquarium", String(aquariumNumber));
         }
         destination.searchParams.set("from", "aquarium");
-        if (navigateWithReducedMotion(destination.href)) return;
         const transitionDuration = 950;
         window.setTimeout(() => window.location.assign(destination.href), transitionDuration);
     });
@@ -578,7 +584,7 @@ function showEditorInventoryPriority() {
     badge.hidden = false;
     badge.classList.add("is-visible");
 
-    if (!alreadyVisible || isReducedMotionEnabled()) {
+    if (!alreadyVisible) {
         badge.classList.remove("is-new-purchase");
         return;
     }
@@ -1106,11 +1112,6 @@ if (document.body.classList.contains("aquarium-page")) {
         window.clearTimeout(feedingControlsExitTimeout);
         feedingControlsExitTimeout = 0;
         feedingControls.classList.remove("is-visible");
-        if (isReducedMotionEnabled()) {
-            feedingControls.hidden = true;
-            return;
-        }
-
         feedingControlsExitTimeout = window.setTimeout(() => {
             if (transitionId !== feedingControlsTransitionId
                 || document.body.classList.contains("aquarium-feeding-mode")) return;
@@ -1353,14 +1354,7 @@ if (document.body.classList.contains("aquarium-page")) {
     });
 
     const enteredFromSelector = document.body.classList.contains("aquarium-selector-enter");
-    if (isReducedMotionEnabled()) {
-        document.body.classList.remove("aquarium-enter");
-        document.body.classList.add("aquarium-ready");
-        document.body.classList.remove("aquarium-selector-enter");
-        document.body.classList.remove("aquarium-new-enter");
-    }
     window.requestAnimationFrame(() => {
-        if (isReducedMotionEnabled()) return;
         document.body.classList.remove("aquarium-enter");
         window.setTimeout(() => {
             document.body.classList.add("aquarium-ready");
@@ -1431,7 +1425,7 @@ function initializeAquariumMenu(button, panel, backdrop, catalogPrefix, loadCont
                 panel.hidden = true;
                 backdrop.hidden = true;
             }
-        }, isReducedMotionEnabled() ? 180 : 380);
+        }, 380);
         if (restoreFocus) button.focus();
     };
 
@@ -1627,16 +1621,12 @@ if (editorBtn && editorToolbar && editorCloseButton && editorLayerMenu && editor
                 editorInventoryPanel.hidden = true;
                 editorInventoryBackdrop.hidden = true;
             }
-        }, isReducedMotionEnabled() ? 180 : 380);
+        }, 380);
         if (restoreFocus && editorOpen) editorMoreItems.focus();
     }
     setEditorLayer(0);
 
-    function setEditorOpen(open, restoreFocus = true, afterFade = false) {
-        if (!afterFade && isReducedMotionEnabled()) {
-            fadeThroughBlack(() => setEditorOpen(open, restoreFocus, true));
-            return;
-        }
+    function setEditorOpen(open, restoreFocus = true) {
         editorOpen = open;
         if (!open) cancelObjectDrag();
         editorBtn.classList.toggle("is-open", open);
@@ -1683,7 +1673,7 @@ if (editorBtn && editorToolbar && editorCloseButton && editorLayerMenu && editor
                 editorLayerMenu.hidden = true;
                 showPendingAquariumCompletionPopup();
             }
-        }, isReducedMotionEnabled() ? 180 : 380);
+        }, 380);
         if (restoreFocus) editorBtn.focus();
         document.body.classList.remove("editor-isolate-layer");
         const hideButtonLabel = document.querySelector("#aquariumHideButton .aquarium-menu-label");
@@ -2291,6 +2281,17 @@ async function renderAquariumObjects() {
     });
 }
 
+function createSandCastleArt(image) {
+    const art = document.createElement("span");
+    art.className = "sand-castle-art";
+    art.appendChild(image);
+
+    const multiplyTint = document.createElement("span");
+    multiplyTint.className = "sand-castle-multiply-tint";
+    art.appendChild(multiplyTint);
+    return art;
+}
+
 function createAquariumObjectElement(object, dimensions = parseItemGridSpace(object.gridSpace)) {
     if (!dimensions) throw new Error(`Invalid grid size for aquarium object ${object.itemId}.`);
 
@@ -2303,9 +2304,6 @@ function createAquariumObjectElement(object, dimensions = parseItemGridSpace(obj
     placedObject.classList.toggle("is-record-player", isAquariumRecordPlayer(object.name, object.sprite));
     if (placedObject.classList.contains("is-sand-castle")) {
         placedObject.style.setProperty("--sand-castle-sprite", `url("${object.sprite}")`);
-        const multiplyTint = document.createElement("span");
-        multiplyTint.className = "sand-castle-multiply-tint";
-        placedObject.appendChild(multiplyTint);
     }
     placedObject.dataset.userItemId = String(object.userItemId);
     placedObject.dataset.itemId = object.itemId;
@@ -2335,7 +2333,9 @@ function createAquariumObjectElement(object, dimensions = parseItemGridSpace(obj
         console.error(`Could not load aquarium object image: ${object.sprite}`);
         revealObject();
     }, { once: true });
-    placedObject.appendChild(image);
+    placedObject.appendChild(
+        placedObject.classList.contains("is-sand-castle") ? createSandCastleArt(image) : image
+    );
     if (isLittleScubaDiver(object.name) && document.body.dataset.aquariumNumber !== "5") {
         for (let bubbleIndex = 0; bubbleIndex < 3; bubbleIndex++) {
             const bubble = document.createElement("span");
@@ -2689,7 +2689,7 @@ function scheduleFishInfoExperience() {
     window.clearTimeout(pendingFishInfoExperienceTimer);
     pendingFishInfoExperienceTimer = window.setTimeout(
         showPendingFishInfoExperience,
-        isReducedMotionEnabled() ? 50 : 700
+        700
     );
 }
 
@@ -2714,6 +2714,10 @@ function closeAquariumFishInfo(restoreFocus = false) {
 
     const clearCamera = () => {
         if (transition !== fishInfoTransition) return;
+        aquariumCameraZoomActive = false;
+        aquariumTiltBaseline = latestAquariumTiltReading ? { ...latestAquariumTiltReading } : null;
+        aquariumTiltX = 0;
+        document.querySelector("#aquarium")?.style.setProperty("--aquarium-roll-angle", "0deg");
         document.body.classList.remove("is-fish-focused");
         document.body.style.removeProperty("--fish-camera-scale");
         aquariumCameraLayers.forEach(layer => {
@@ -2724,47 +2728,43 @@ function closeAquariumFishInfo(restoreFocus = false) {
         fishInfoCameraFrame = 0;
     };
 
-    if (isReducedMotionEnabled()) {
-        clearCamera();
-    } else {
-        const startScale = Number.parseFloat(
-            document.body.style.getPropertyValue("--fish-camera-scale")
-        ) || 1;
-        const startLayers = aquariumCameraLayers.map(layer => ({
-            layer,
-            x: Number.parseFloat(layer.style.getPropertyValue("--fish-camera-layer-x")) || 0,
-            y: Number.parseFloat(layer.style.getPropertyValue("--fish-camera-layer-y")) || 0
-        }));
-        const startedAt = performance.now();
-        const zoomOut = now => {
-            if (transition !== fishInfoTransition) return;
-            const progress = Math.min(1, (now - startedAt) / 350);
-            const easedProgress = 1 - (1 - progress) ** 3;
-            const currentScale = startScale + (1 - startScale) * easedProgress;
-            document.body.style.setProperty("--fish-camera-scale", String(currentScale));
-            startLayers.forEach(({ layer, x, y }) => {
-                layer.style.setProperty("--fish-camera-layer-x", `${x * (1 - easedProgress)}px`);
-                layer.style.setProperty("--fish-camera-layer-y", `${y * (1 - easedProgress)}px`);
-            });
+    const startScale = Number.parseFloat(
+        document.body.style.getPropertyValue("--fish-camera-scale")
+    ) || 1;
+    const startLayers = aquariumCameraLayers.map(layer => ({
+        layer,
+        x: Number.parseFloat(layer.style.getPropertyValue("--fish-camera-layer-x")) || 0,
+        y: Number.parseFloat(layer.style.getPropertyValue("--fish-camera-layer-y")) || 0
+    }));
+    const startedAt = performance.now();
+    const zoomOut = now => {
+        if (transition !== fishInfoTransition) return;
+        const progress = Math.min(1, (now - startedAt) / 350);
+        const easedProgress = 1 - (1 - progress) ** 3;
+        const currentScale = startScale + (1 - startScale) * easedProgress;
+        document.body.style.setProperty("--fish-camera-scale", String(currentScale));
+        startLayers.forEach(({ layer, x, y }) => {
+            layer.style.setProperty("--fish-camera-layer-x", `${x * (1 - easedProgress)}px`);
+            layer.style.setProperty("--fish-camera-layer-y", `${y * (1 - easedProgress)}px`);
+        });
 
-            if (progress === 1) {
-                clearCamera();
-                return;
-            }
-            fishInfoCameraFrame = window.requestAnimationFrame(zoomOut);
-        };
+        if (progress === 1) {
+            clearCamera();
+            return;
+        }
         fishInfoCameraFrame = window.requestAnimationFrame(zoomOut);
-    }
+    };
+    fishInfoCameraFrame = window.requestAnimationFrame(zoomOut);
 
     if (aquariumFishInfo) {
         window.setTimeout(() => {
             if (transition === fishInfoTransition) aquariumFishInfo.hidden = true;
-        }, isReducedMotionEnabled() ? 0 : 350);
+        }, 350);
     }
     if (aquariumFishInfoBackdrop) {
         window.setTimeout(() => {
             if (transition === fishInfoTransition) aquariumFishInfoBackdrop.hidden = true;
-        }, isReducedMotionEnabled() ? 0 : 350);
+        }, 350);
     }
 
     if (restoreFocus && selection.fish.element.isConnected) {
@@ -2843,6 +2843,10 @@ async function showAquariumFishInfo(fish) {
         fish.element.parentElement?.classList.add("is-music-focus-layer");
     }
     document.body.classList.add("is-fish-focused");
+    aquariumCameraZoomActive = true;
+    aquariumTiltBaseline = latestAquariumTiltReading ? { ...latestAquariumTiltReading } : null;
+    aquariumTiltX = 0;
+    document.querySelector("#aquarium")?.style.setProperty("--aquarium-roll-angle", "0deg");
 
     aquariumFishInfoBackdrop.hidden = false;
     void aquariumFishInfoBackdrop.offsetWidth;
@@ -2895,9 +2899,7 @@ async function showAquariumFishInfo(fish) {
         const fishWidth = fish.element.offsetWidth;
         const fishHeight = fish.element.offsetHeight;
         const scale = Math.min(3.2, focusWidth / fishWidth, viewportHeight * 0.62 / fishHeight);
-        const zoomProgress = isReducedMotionEnabled()
-            ? 1
-            : Math.min(1, (now - fishInfoSelection.startedAt) / 500);
+        const zoomProgress = Math.min(1, (now - fishInfoSelection.startedAt) / 500);
         const easedProgress = 1 - (1 - zoomProgress) ** 3;
         const currentScale = 1 + (scale - 1) * easedProgress;
         const fishCenterX = fish.x + fishWidth / 2;
@@ -3051,6 +3053,7 @@ document.addEventListener("pointerdown", event => {
         event.isPrimary === false ||
         document.body.classList.contains("editor-mode") ||
         document.body.classList.contains("aquarium-feeding-mode") ||
+        aquariumCameraZoomActive ||
         target?.closest("button, a, input, select, textarea, [contenteditable='true'], .aquariumGrabbable, .aquarium-object, .aquarium-fish-info, .aquarium-completion-dialog, .tank-store-panel, .feeding-controls, .editor-toolbar, .editor-layer-menu")
     ) {
         return;
@@ -3069,6 +3072,7 @@ document.addEventListener("pointerdown", event => {
         if (
             aquariumTiltResetHold === hold &&
             latestAquariumTiltReading &&
+            !aquariumCameraZoomActive &&
             !document.body.classList.contains("editor-mode") &&
             !document.body.classList.contains("aquarium-feeding-mode")
         ) {
@@ -3553,9 +3557,6 @@ function startObjectDrag(event, source, isPlaced) {
     if (preview.classList.contains("is-sand-castle")) {
         preview.style.setProperty("--sand-castle-sprite", `url("${sprite}")`);
         preview.dataset.sandLayer = String(grid.dataset.sandLayer);
-        const multiplyTint = document.createElement("span");
-        multiplyTint.className = "sand-castle-multiply-tint";
-        preview.appendChild(multiplyTint);
     }
     preview.style.width = `${metrics.cellSize * dimensions.width}px`;
     preview.style.height = `${metrics.cellSize * dimensions.rowScale * dimensions.height}px`;
@@ -3564,13 +3565,14 @@ function startObjectDrag(event, source, isPlaced) {
     preview.style.setProperty("--object-grid-image-height", `${artCellSize * dimensions.height}px`);
     preview.style.setProperty("--object-grid-cell-width", `${metrics.cellSize}px`);
     preview.style.setProperty("--object-grid-cell-height", `${metrics.cellSize}px`);
-    preview.style.setProperty("--sand-castle-offset", `${-98 * metrics.height / 1080}px`);
     preview.style.left = `${event.clientX}px`;
     preview.style.top = `${event.clientY}px`;
     const image = document.createElement("img");
     image.src = sprite;
     image.alt = "";
-    preview.appendChild(image);
+    preview.appendChild(
+        preview.classList.contains("is-sand-castle") ? createSandCastleArt(image) : image
+    );
     document.body.appendChild(preview);
 
     if (isPlaced) source.classList.add("is-moving");
@@ -3973,7 +3975,7 @@ document.addEventListener("pointerup", async event => {
 
     const preview = selectedFish;
     const fishTransform = preview.style.transform;
-    const returnScale = isReducedMotionEnabled() ? 0 : 350;
+    const returnScale = 350;
 
     aquariumFish.element.classList.remove("is-dragging");
     aquariumFish.element.remove();

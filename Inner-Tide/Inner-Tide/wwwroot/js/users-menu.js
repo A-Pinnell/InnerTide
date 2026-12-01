@@ -112,7 +112,8 @@ if (
         });
     }
 
-    if (document.body.classList.contains("auth-error-page")) {
+    const skipStartupVideo = new URLSearchParams(window.location.search).get("skipStartupVideo") === "true";
+    if (document.body.classList.contains("auth-error-page") || skipStartupVideo) {
         startupSequenceFinished = true;
         document.removeEventListener("visibilitychange", resumeStartupVideo);
         document.removeEventListener("pointerdown", enableStartupVideoAudio);
@@ -132,14 +133,6 @@ if (
     };
     let authTransitionTimeout;
     let authEnterTimeout;
-
-    if (document.documentElement.classList.contains("reduced-motion-entering")) {
-        window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => {
-                document.documentElement.classList.remove("reduced-motion-entering");
-            });
-        });
-    }
 
     function setAuthPanelHeight(view) {
         authPanel.style.height = `${view.scrollHeight}px`;
@@ -203,23 +196,6 @@ if (
             clearAuthErrors();
             window.clearTimeout(authTransitionTimeout);
             window.clearTimeout(authEnterTimeout);
-            if (document.documentElement.classList.contains("reduced-motion")) {
-                document.documentElement.classList.add("reduced-motion-transitioning");
-                authTransitionTimeout = window.setTimeout(() => {
-                    currentView.hidden = true;
-                    currentView.inert = false;
-                    currentView.classList.remove("is-active");
-                    nextView.hidden = false;
-                    nextView.inert = false;
-                    nextView.classList.add("is-active");
-                    setAuthPanelHeight(nextView);
-                    window.requestAnimationFrame(() => {
-                        document.documentElement.classList.remove("reduced-motion-transitioning");
-                    });
-                }, 180);
-                return;
-            }
-
             Object.values(authViews).forEach(view => {
                 if (view !== currentView && view !== nextView) {
                     view.hidden = true;
@@ -290,17 +266,11 @@ if (document.body.classList.contains("onboarding-page")) {
         onboardingNext.disabled = true;
         welcomeScreen.classList.add("is-leaving");
 
-        const transitionDuration = isReducedMotionEnabled() ? 0 : 320;
+        const transitionDuration = 320;
         window.setTimeout(() => {
             welcomeScreen.hidden = true;
             welcomeScreen.classList.remove("is-active", "is-leaving");
             setupChoiceScreen.hidden = false;
-
-            if (transitionDuration === 0) {
-                setupChoiceScreen.classList.add("is-active");
-                setupQuizCard.focus();
-                return;
-            }
 
             window.requestAnimationFrame(() => {
                 window.requestAnimationFrame(() => {

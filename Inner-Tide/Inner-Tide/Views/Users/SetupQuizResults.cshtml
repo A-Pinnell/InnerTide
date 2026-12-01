@@ -50,14 +50,14 @@
                 </div>
             </div>
             @if (isMyInnerTide) {
-                <aside class="setup-results-visuals" aria-label="Inner Tide data graphs">
+                <aside class="setup-results-visuals">
                     <section class="setup-results-graph-card setup-results-radar-card">
                         <h2>Balance Map</h2>
                         <div class="setup-results-graph-legend" data-chart-change-legend="balance" hidden>
                             <span><i class="setup-results-legend-previous"></i>Previous</span>
                             <span><i class="setup-results-legend-current"></i>Current</span>
                         </div>
-                        <svg id="inner-tide-radar-chart" viewBox="0 0 420 360" role="img" aria-label="Radar chart of all Inner Tide category scores"></svg>
+                        <svg id="inner-tide-radar-chart" viewBox="0 0 420 360"></svg>
                     </section>
                     <div class="setup-results-right-stack">
                         <section class="setup-results-graph-card setup-results-rank-card">
@@ -75,7 +75,7 @@
                             <span><i class="setup-results-legend-previous"></i>Previous</span>
                             <span><i class="setup-results-legend-current"></i>Current</span>
                         </div>
-                        <div class="setup-results-comparison-scroll" role="region" aria-label="Scrollable category comparison chart" tabindex="0">
+                        <div class="setup-results-comparison-scroll" tabindex="0">
                             <svg id="inner-tide-category-comparison"></svg>
                         </div>
                     </section>

@@ -189,11 +189,6 @@ body.journal-menu-page.journal-return-from-create.journal-menu-revealed #journal
     }
 }
 
-html.reduced-motion body.journal-menu-page #journalMain {
-    opacity: 1;
-    animation: none;
-}
-
 html.journal-aquarium-transition-pending:has(body.aquarium-page) body,
 body.aquarium-page.journal-aquarium-returning {
     --journal-background: color-mix(in srgb, var(--aquarium-sand-back, #dcae20) 65%, #000);
@@ -299,26 +294,6 @@ html.page-assets-loading:has(body.question-page)::after {
     100% {
         opacity: 1;
     }
-}
-
-html.reduced-motion-transitioning::after,
-html.reduced-motion-entering::after {
-    opacity: 1;
-    pointer-events: auto;
-}
-
-html.reduced-motion *,
-html.reduced-motion *::before,
-html.reduced-motion *::after {
-    transition: none !important;
-    animation: none !important;
-}
-
-html.reduced-motion body.quiz-menu-page .quiz-card:hover,
-html.reduced-motion body.quiz-menu-page .nav-link:hover,
-html.reduced-motion body.quiz-menu-page .nav-link:focus-visible,
-html.reduced-motion body.users-page .auth-submit:hover {
-    transform: none;
 }
 
 .fishGrabbable {
@@ -442,12 +417,6 @@ body.aquarium-page.journal-aquarium-returning {
 @keyframes journal-background-scroll {
     to {
         background-position: -100vmax 0, -100vmax 0, -100vmax 0;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    body.aquarium-page.aquarium-journal-exiting {
-        animation: none;
     }
 }
 

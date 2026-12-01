@@ -103,7 +103,7 @@ if (document.body.classList.contains("quiz-menu-page")) {
         sessionStorage.removeItem("innerTide.quizExitTransition");
         document.documentElement.classList.add("quiz-return-pending");
         const card = document.querySelector(".quiz-card[href]");
-        if (card && !isReducedMotionEnabled()) {
+        if (card) {
             const bounds = card.getBoundingClientRect();
             const transitionCard = createQuizCardTransition(card, bounds);
             transitionCard.classList.add("is-zooming-out", "is-expanded");
@@ -143,8 +143,6 @@ if (document.body.classList.contains("quiz-menu-page")) {
             event.preventDefault();
             playElementsTransitionSound("in");
 
-            if (navigateWithReducedMotion(card.href)) return;
-
             const bounds = card.getBoundingClientRect();
             const transitionCard = createQuizCardTransition(card, bounds);
 
@@ -170,8 +168,6 @@ if (document.body.classList.contains("quiz-menu-page")) {
             } else {
                 playSideNavigationSound("right");
             }
-
-            if (navigateWithReducedMotion(destination.href)) return;
 
             const bounds = link.getBoundingClientRect();
             link.style.setProperty("--transition-top", `${bounds.top}px`);

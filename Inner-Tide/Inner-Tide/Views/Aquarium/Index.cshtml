@@ -66,7 +66,7 @@
 }
 
 <body id="aquariumBody" class="aquarium-page @(isSelectorEntry ? "aquarium-selector-enter" : "aquarium-enter") @(isNewAquariumEntry ? "aquarium-new-enter" : "")" data-account-id="@accountId" data-account-level="@accountLevel" data-object-store-unlock-level="@objectStoreUnlockLevel" data-unlock-all-level-rewards="@unlockAllLevelRewards.ToString().ToLowerInvariant()" data-aquarium-number="@aquariumNumber" data-aquarium-id="@aquariumId" data-aquarium-background-number="@aquariumBackgroundNumber" style="--aquarium-sand-back: @sandBack; --aquarium-sand-middle: @sandMiddle; --aquarium-sand-front: @sandFront">
-    <div class="aquarium-new-entry-fade" aria-hidden="true"></div>
+    <div class="aquarium-new-entry-fade"></div>
     <script>
         (() => {
             const aquariumEntrySource = new URLSearchParams(window.location.search).get("from");

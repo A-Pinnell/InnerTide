@@ -99,7 +99,7 @@ if (questionScreen) {
         nextButton.disabled = answers[currentQuestion] === null;
         questionAnimations.forEach(animation => animation.cancel());
         questionAnimations = [];
-        if (animate && !isReducedMotionEnabled()) {
+        if (animate) {
             questionAnimations = [questionNumber, questionPrompt].map(element => element.animate([
                 { opacity: 0, transform: "translateY(16px)", filter: "blur(3px)" },
                 { opacity: 1, transform: "translateY(0)", filter: "blur(0)" }
@@ -138,7 +138,7 @@ if (questionScreen) {
         }
         playCoinChangeSound();
 
-        const duration = isReducedMotionEnabled() ? 0 : 1400;
+        const duration = 1400;
         const startTime = performance.now();
         function animateReward(now) {
             const progress = duration === 0 ? 1 : Math.min(1, (now - startTime) / duration);
@@ -151,7 +151,7 @@ if (questionScreen) {
             questionScreen.classList.add("quiz-exiting");
             window.setTimeout(
                 () => window.location.assign(quizCompletedUrl),
-                isReducedMotionEnabled() ? 0 : 450
+                450
             );
         }
 
@@ -165,7 +165,7 @@ if (questionScreen) {
                 updateSetupQuizProgress(questions.length);
                 window.setTimeout(
                     () => setupQuizForm.requestSubmit(),
-                    isReducedMotionEnabled() ? 0 : 1000
+                    1000
                 );
                 return;
             }
@@ -178,10 +178,8 @@ if (questionScreen) {
             return;
         }
         updateSetupQuizProgress(currentQuestion + 1);
-        fadeThroughBlack(() => {
-            currentQuestion += 1;
-            renderQuestion(true);
-        });
+        currentQuestion += 1;
+        renderQuestion(true);
     }
 
     answerButtons.forEach(button => {
@@ -203,10 +201,8 @@ if (questionScreen) {
     previousButton?.addEventListener("click", () => {
         if (currentQuestion === 0) return;
         playQuizArrowSound("left");
-        fadeThroughBlack(() => {
-            currentQuestion -= 1;
-            renderQuestion(true);
-        });
+        currentQuestion -= 1;
+        renderQuestion(true);
     });
 
     nextButton.addEventListener("click", async () => {

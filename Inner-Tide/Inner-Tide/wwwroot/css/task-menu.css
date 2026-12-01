@@ -661,33 +661,6 @@ html.graphical-advanced body.question-page .question-background {
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .experience-reward-popup {
-        animation-duration: .7s;
-    }
-
-    .level-up-dialog,
-    .level-up-dialog::backdrop,
-    .level-up-dialog h2,
-    .level-up-number,
-    .level-up-reward-heading,
-    .level-up-rewards li,
-    .level-up-close,
-    .level-up-star {
-        animation-duration: .01ms;
-        animation-delay: 0s;
-        animation-iteration-count: 1;
-    }
-
-    .level-up-close {
-        transition-duration: 0s;
-    }
-
-    .xp-track span {
-        transition-duration: 0s;
-    }
-}
-
 .avatar {
     isolation: isolate;
     position: absolute;
@@ -742,6 +715,7 @@ html.graphical-advanced body.question-page .question-background {
     border: 0;
     border-radius: 0;
     object-fit: contain;
+    transform: scale(var(--profile-avatar-scale, 1));
 }
 
 .avatar::before {
@@ -874,8 +848,7 @@ html.graphical-advanced body.question-page .question-background {
     gap: clamp(18px, 4vh, 42px);
     overflow-y: auto;
     padding: clamp(24px, 5vw, 64px);
-    scrollbar-color: #fff8fc rgba(196,44,148,.45);
-    scrollbar-width: auto;
+    scrollbar-width: none;
     pointer-events: none;
     opacity: 0;
     transform: translateY(8px);
@@ -1018,21 +991,23 @@ html.graphical-advanced body.question-page .question-background {
 }
 
 .account-profile-avatar {
-    display: grid;
-    width: 68px;
-    height: 68px;
-    place-items: center;
-    padding: 5px;
-    border: 1px solid rgba(238, 255, 255, .95);
-    border-radius: 14px;
-    background: linear-gradient(145deg, rgba(255,255,255,.92), rgba(76,155,185,.88));
-    box-shadow: inset 0 0 0 1px rgba(44, 93, 108, .78), 0 0 0 2px rgba(73, 124, 143, .7);
-    cursor: pointer;
+    display: flex;
+    width: min(100%, 360px);
+    height: auto;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    overflow: hidden;
+}
+
+.account-profile-avatar.options-back.has-custom-image {
+    background: linear-gradient(180deg, #00a5db, #1688c0);
 }
 
 .account-profile-avatar img {
-    width: 100%;
-    height: 100%;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
     object-fit: cover;
 }
 
@@ -1087,12 +1062,24 @@ html.graphical-advanced body.question-page .question-background {
     cursor: pointer;
 }
 
+.profile-avatar-editor {
+    display: grid;
+    grid-template-columns: minmax(180px, .75fr) minmax(0, 1.25fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.profile-avatar-controls {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+}
+
 .profile-avatar-dialog-preview {
     display: grid;
-    width: 104px;
-    height: 104px;
+    width: 144px;
+    height: 144px;
     place-items: center;
-    justify-self: center;
     overflow: hidden;
     border: 2px solid rgba(235, 250, 255, .9);
     border-radius: 20px;
@@ -1104,12 +1091,14 @@ html.graphical-advanced body.question-page .question-background {
     height: 100%;
     padding: 8%;
     object-fit: contain;
+    transform: scale(var(--profile-avatar-scale, 1));
 }
 
 .profile-avatar-color-control {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
+    width: 100%;
     gap: 12px;
     font-size: 16px;
 }
@@ -1129,12 +1118,42 @@ html.graphical-advanced body.question-page .question-background {
     min-height: 1.4em;
     margin: 0;
     color: #b7d9e8;
-    text-align: center;
+}
+
+.profile-avatar-dialog-hint {
+    width: 100%;
+    font-size: 12px;
+}
+
+.profile-avatar-scale-control {
+    display: grid;
+    width: 100%;
+    gap: 8px;
+    color: #f3fbff;
+}
+
+.profile-avatar-scale-control span {
+    display: flex;
+    justify-content: space-between;
+}
+
+.profile-avatar-scale-control input {
+    width: 100%;
+    accent-color: #9cecff;
+}
+
+.profile-avatar-collection {
+    min-width: 0;
+}
+
+.profile-avatar-collection h3 {
+    margin: 0 0 8px;
+    font-size: 16px;
 }
 
 .profile-avatar-options {
     display: grid;
-    max-height: min(32vh, 250px);
+    max-height: min(42vh, 340px);
     grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
     gap: 10px;
     overflow-y: auto;
@@ -1154,7 +1173,7 @@ html.graphical-advanced body.question-page .question-background {
     cursor: pointer;
 }
 
-.profile-avatar-option[aria-pressed="true"] {
+.profile-avatar-option.is-selected {
     border-color: #9cecff;
     background: rgba(74, 175, 205, .25);
     box-shadow: 0 0 0 2px rgba(88, 198, 232, .26);
@@ -1177,6 +1196,21 @@ html.graphical-advanced body.question-page .question-background {
 .profile-avatar-dialog-actions {
     justify-content: center;
     flex-wrap: wrap;
+}
+
+@media (max-width: 560px) {
+    .profile-avatar-editor {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .profile-avatar-controls {
+        width: min(100%, 300px);
+        justify-self: center;
+    }
+
+    .profile-avatar-options {
+        max-height: 28vh;
+    }
 }
 
 .account-settings-message {
@@ -1540,43 +1574,92 @@ body.task-menu-page .task-menu-version {
     }
 }
 
-.task-scroll {
+.task-scroll-frame {
     position: absolute;
     top: 17.5%;
     right: 3.4%;
     bottom: -12px;
     left: 3.2%;
+}
+
+.task-scroll {
+    position: absolute;
+    inset: 0;
     overflow-x: hidden;
     overflow-y: auto;
-    padding: 0 0 16px;
-    scrollbar-color: #fff8fc rgba(196,44,148,.45);
-    scrollbar-width: auto;
+    padding: 0 24px 16px 0;
+    scrollbar-width: none;
     outline: none;
 }
 
-.task-scroll::-webkit-scrollbar,
+.task-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+.task-scrollbar {
+    position: absolute;
+    z-index: 2;
+    top: 8%;
+    right: calc(15.8% + 2px);
+    width: 80px;
+    height: 89%;
+    overflow: visible;
+    pointer-events: none;
+    transition: opacity .32s ease;
+}
+
+.game-shell.options-open .task-scrollbar,
+.game-shell.credits-open .task-scrollbar {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.options-scrollbar {
+    visibility: hidden !important;
+    opacity: 0;
+}
+
+.game-shell.options-open .options-scrollbar.has-overflow {
+    visibility: visible !important;
+    opacity: 1;
+}
+
+.task-scrollbar-hit-area {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 44px;
+    vector-effect: non-scaling-stroke;
+    pointer-events: stroke;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.task-scrollbar-track {
+    fill: none;
+    stroke: rgba(194, 74, 157, .28);
+    stroke-linecap: round;
+    stroke-width: 3px;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+}
+
+.task-scrollbar-thumb {
+    fill: none;
+    stroke: #fff;
+    stroke-linecap: round;
+    stroke-width: 12px;
+    vector-effect: non-scaling-stroke;
+    pointer-events: stroke;
+    cursor: grab;
+    touch-action: none;
+}
+
+.task-scrollbar:focus-visible .task-scrollbar-thumb {
+    stroke-width: 14px;
+}
+
 .options-panel::-webkit-scrollbar {
-    width: 16px;
-}
-
-.task-scroll::-webkit-scrollbar-track,
-.options-panel::-webkit-scrollbar-track {
-    border: 2px solid #dc28a0;
-    border-radius: 5px;
-    background: rgba(196,44,148,.27);
-}
-
-.task-scroll::-webkit-scrollbar-thumb,
-.options-panel::-webkit-scrollbar-thumb {
-    min-height: 36px;
-    border: 2px solid #dc28a0;
-    border-radius: 4px;
-    background: #fff8fc;
-}
-
-.task-scroll::-webkit-scrollbar-thumb:hover,
-.options-panel::-webkit-scrollbar-thumb:hover {
-    background: #f8d9ef;
+    display: none;
 }
 
 .task-list {
@@ -1734,10 +1817,6 @@ body.task-menu-page .task-menu-version {
     color: #fff;
     background: none;
     -webkit-text-fill-color: #fff;
-}
-
-.reduced-motion .task-text.is-overflowing .task-text-content {
-    animation: none;
 }
 
 .task-reward {
@@ -2077,7 +2156,14 @@ html.task-menu-return .game-shell {
 }
 
     .aquarium-page .task-tab a {
+        position: absolute;
+        z-index: 1;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         color: inherit;
+        text-decoration: none;
     }
 
     .aquarium-page .task-tab span {
@@ -2475,25 +2561,6 @@ a.element-action:hover {
     margin: 16px 0 0 auto;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .task-regeneration-dialog,
-    .task-regeneration-dialog::backdrop,
-    .task-regeneration-backdrop,
-    .task-regeneration-dialog[open] .task-regeneration-choice {
-        animation: none;
-    }
-
-    .task-regeneration-dialog.is-closing,
-    .task-regeneration-backdrop.is-closing {
-        animation: none;
-    }
-
-    .task-regeneration-choice,
-    .task-regeneration-cancel {
-        transition: none;
-    }
-}
-
 .element-action span {
     flex: 1;
     overflow: hidden;
@@ -2824,12 +2891,12 @@ a.element-action:hover {
     z-index: 980;
     inset: 0;
     display: grid;
-    grid-template-columns: clamp(68px, 8vw, 104px) minmax(0, 1fr);
+    grid-template-columns: minmax(104px, 13.5vw) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     overflow: hidden;
     background:
-        linear-gradient(155deg, rgba(18, 33, 45, .78), rgba(5, 9, 14, .9)),
-        url("../backgrounds/shop.webp") center / cover no-repeat;
+        linear-gradient(155deg, rgba(29, 21, 11, 0.8)),
+        url("../backgrounds/list.png") center / cover no-repeat;
     transform: translateY(-100%);
     pointer-events: none;
     transition: transform .55s cubic-bezier(.34, 1.56, .64, 1);
@@ -2870,14 +2937,18 @@ a.element-action:hover {
     align-items: center;
     gap: 18px;
     padding: 22px 10px 18px;
-    border-right: 1px solid rgba(176, 224, 242, .16);
-    background: linear-gradient(180deg, rgba(22, 38, 51, .96), rgba(11, 18, 27, .98));
-    box-shadow: 8px 0 24px rgba(0, 0, 0, .2);
+    border: 4px solid rgba(66, 139, 177, .96);
+    border-left: 0;
+    border-radius: 0 90px 90px 0;
+    background: linear-gradient(180deg, #173b56, #0d263b 52%, #102d44);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .3), inset 0 6px 0 rgba(139, 202, 231, .42),
+        inset 0 -7px 0 rgba(3, 16, 29, .62), inset -6px 0 0 rgba(3, 16, 29, .48),
+        inset 0 0 30px rgba(255, 255, 255, .08);
 }
 
 .aquarium-selector-rail-title {
     display: grid;
-    color: #b7d9e8;
+    color: #fff;
     font-family: "Aquino", "Neuropolx", sans-serif;
     font-size: 11px;
     line-height: 1.25;
@@ -2905,6 +2976,7 @@ a.element-action:hover {
     scroll-snap-type: y proximity;
     scrollbar-color: rgba(130, 194, 214, .58) rgba(255,255,255,.06);
     scrollbar-width: thin;
+    transform: translateX(-24px);
 }
 
 .aquarium-selector-preview {
@@ -3103,6 +3175,10 @@ a.element-action:hover {
     font-size: 1.75em;
 }
 
+#aquariumSelectorTitleCreate {
+    font-family: "Hydration", sans-serif;
+}
+
 .aquarium-preview-completion {
     color: #a9cad5;
     font-size: clamp(12px, 1.5vw, 15px);
@@ -3174,56 +3250,69 @@ a.element-action:hover {
 }
 
 .aquarium-selector-numbers {
-    display: flex;
-    width: 100%;
+    display: grid;
+    width: calc(100% + 10px);
     min-height: 0;
     flex: 1 1 auto;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    overflow-x: hidden;
-    overflow-y: auto;
+    grid-template-columns: repeat(var(--aquarium-selector-columns, 2), var(--aquarium-selector-icon-size, 48px));
+    grid-auto-rows: var(--aquarium-selector-icon-size, 48px);
+    justify-content: center;
+    align-content: center;
+    justify-items: center;
+    gap: var(--aquarium-selector-icon-gap, 8px);
+    margin-inline: -5px;
+    overflow: hidden;
     padding: 4px 0;
     font-family: "Hydration", sans-serif;
-    scrollbar-color: rgba(140, 194, 214, .5) transparent;
-    scrollbar-width: thin;
 }
 
 .aquarium-selector-number {
     display: grid;
-    width: clamp(36px, 4.2vw, 48px);
-    min-height: clamp(36px, 4.2vw, 48px);
+    width: var(--aquarium-selector-icon-size, 48px);
+    height: var(--aquarium-selector-icon-size, 48px);
+    min-height: 0;
     flex: 0 0 auto;
     place-items: center;
-    border: 1px solid rgba(179, 219, 231, .36);
-    border-radius: 9px;
-    background: var(--aquarium-selector-number-background, linear-gradient(145deg, #263d4c, #172733));
-    box-shadow: inset 0 1px rgba(255,255,255,.12), 0 3px 8px rgba(0,0,0,.24);
-    color: #d3e6ee;
-    font: 600 16px "Hydration", sans-serif;
+    border: 2px solid rgba(255, 255, 255, .94);
+    border-radius: 24%;
+    background: var(--aquarium-selector-number-background, linear-gradient(145deg, #284e69, #142f46));
+    box-shadow: inset 0 2px 2px rgba(255,255,255,.9), 0 3px 8px rgba(0, 0, 0, .24);
+    color: #fff;
+    font: 600 var(--aquarium-selector-number-font-size, 16px) "Hydration", sans-serif;
     cursor: pointer;
-    transition: border-color .2s ease, background .2s ease, color .2s ease, transform .2s ease;
+    transition: border-color .2s ease, background .2s ease, color .2s ease, border-radius .2s ease, transform .2s ease;
 }
 
 .aquarium-selector-number:hover {
-    border-color: #9ce8fa;
+    border-color: #fff7c8;
     color: #fff;
     transform: scale(1.06);
 }
 
 .aquarium-selector-number.is-current {
-    border-color: #c3f4ff;
-    background: var(--aquarium-selector-number-background, linear-gradient(145deg, #2683a0, #14516c));
-    box-shadow: 0 0 0 2px rgba(91, 207, 239, .2), 0 0 14px rgba(91, 207, 239, .28);
+    border-color: #fff7bd;
+    border-radius: 30%;
+    background: var(--aquarium-selector-number-background, linear-gradient(145deg, #31698d, #1d4867));
+    box-shadow: 0 0 0 3px rgba(255, 246, 190, .8), 0 5px 12px rgba(0, 0, 0, .35);
     color: #fff;
+    transform: scale(1.12);
 }
 
 .aquarium-selector-number.is-create-number {
     border-style: dashed;
+    border-color: rgba(255, 239, 160, .9);
+    background: transparent;
+    box-shadow: none;
+    color: #fff;
+}
+
+.aquarium-selector-number.is-create-number.is-current {
+    border-color: #fff8cc;
+    box-shadow: 0 0 0 3px rgba(255, 246, 190, .5);
 }
 
 .aquarium-selector-rail-caption {
-    color: #7f9eaa;
+    color: #fff;
     font: 10px "Aquino", "Neuropolx", sans-serif;
     letter-spacing: .12em;
 }
@@ -3260,6 +3349,10 @@ a.element-action:hover {
 }
 
 .aquarium-selector-close {
+    position: absolute;
+    z-index: 4;
+    top: 18px;
+    right: 0;
     display: grid;
     width: clamp(52px, 5vw, 68px);
     height: clamp(52px, 5vw, 68px);
@@ -3270,6 +3363,7 @@ a.element-action:hover {
     border-radius: 0;
     background: transparent;
     box-shadow: none;
+    transform: translateX(calc(100% + 8px));
     cursor: pointer;
 }
 
@@ -3453,17 +3547,23 @@ a.element-action:hover {
 
 @media (max-width: 600px) {
     .aquarium-selector {
-        grid-template-columns: 58px minmax(0, 1fr);
+        grid-template-columns: clamp(76px, 20vw, 112px) minmax(0, 1fr);
     }
+
 
     .aquarium-selector-rail {
         gap: 12px;
         padding: 14px 5px 12px;
     }
 
+    .aquarium-selector-close {
+        top: 12px;
+    }
+
     .aquarium-selector-stage {
         gap: 24px;
         padding: 30vh 14px;
+        transform: translateX(-10px);
     }
 
     .aquarium-preview-tank {

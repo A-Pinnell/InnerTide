@@ -30,23 +30,6 @@ html.journal-background-active body.journal-menu-page {
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    body {
-        animation: none;
-    }
-
-    body.journal-menu-page *,
-    body.journal-menu-page *::before,
-    body.journal-menu-page *::after {
-        animation: none !important;
-        transition: none !important;
-    }
-}
-
-html.reduced-motion body.journal-menu-page {
-    animation: none;
-}
-
 a {
     text-decoration: none;
     color: white;
@@ -538,19 +521,6 @@ body.journal-menu-page:not(.journal-return-from-create) #createJournalButtonCont
 body.journal-menu-page.journal-menu-revealed:not(.journal-return-from-create) #backToAquariumButtonContainer,
 body.journal-menu-page.journal-menu-revealed:not(.journal-return-from-create) #createJournalButtonContainer {
     opacity: 1;
-}
-
-html.reduced-motion body.journal-menu-page:not(.journal-return-from-create) #backToAquariumButtonContainer,
-html.reduced-motion body.journal-menu-page:not(.journal-return-from-create) #createJournalButtonContainer {
-    opacity: 1;
-    transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    body.journal-menu-page:not(.journal-return-from-create) #backToAquariumButtonContainer,
-    body.journal-menu-page:not(.journal-return-from-create) #createJournalButtonContainer {
-        opacity: 1;
-    }
 }
 
 body.journal-menu-page.journal-to-create-exiting #JournalHistoryContainer {
@@ -1135,11 +1105,17 @@ body.journal-create-page #journalCreationForm .auth-submit:focus-visible {
 }
 
 @media (max-width: 600px) {
+    body.journal-menu-page {
+        min-width: 0;
+    }
+
     body.journal-menu-page #journalTextContainer {
         top: max(10rem, 18vh);
+        right: 0;
         bottom: 0;
+        left: 0;
         height: auto;
-        width: 100%;
+        width: auto;
     }
 
     body.journal-menu-page.journal-to-create-exiting #journalTextBackground {
@@ -1158,6 +1134,7 @@ body.journal-create-page #journalCreationForm .auth-submit:focus-visible {
     }
 
     body.journal-menu-page #journalTextBackground {
+        border-radius: 1rem;
         padding: 2rem 1rem;
     }
 
@@ -1203,11 +1180,6 @@ body.journal-create-page #journalCreationForm .auth-submit:focus-visible {
         min-height: 8rem;
         max-height: 8rem;
     }
-}
-
-html.reduced-motion body.journal-create-page #journalCreationMain {
-    opacity: 1;
-    animation: none;
 }
 
 @media (max-width: 748px) {
@@ -1283,7 +1255,8 @@ body.journal-menu-page #sand2 {
 }
 
 body.journal-menu-page #backToAquariumButtonContainer,
-body.journal-menu-page #createJournalButtonContainer {
+body.journal-menu-page #createJournalButtonContainer,
+body.journal-create-page #backToJournalsButtonContainer {
     pointer-events: auto;
 }
 

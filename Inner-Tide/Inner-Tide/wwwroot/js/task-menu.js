@@ -109,8 +109,6 @@ function updateTaskTitleOverflow(title) {
     content.style.removeProperty("--task-title-scroll-distance");
     content.style.removeProperty("--task-title-scroll-duration");
 
-    if (isReducedMotionEnabled()) return;
-
     const distance = content.scrollWidth - title.clientWidth;
     if (distance > 1) {
         title.classList.add("is-overflowing");
@@ -145,7 +143,7 @@ async function showLevelRewardAfterSound(level, rewards) {
 }
 
 function waitForLevelProgressAnimation(element, previousProgress, progress) {
-    if (!element || !Number.isFinite(previousProgress) || previousProgress === progress || isReducedMotionEnabled()) {
+    if (!element || !Number.isFinite(previousProgress) || previousProgress === progress) {
         return Promise.resolve();
     }
 
@@ -165,7 +163,7 @@ function waitForLevelProgressAnimation(element, previousProgress, progress) {
 
 function shinePlayerAvatar() {
     const avatar = document.querySelector(".avatar");
-    if (!avatar || isReducedMotionEnabled()) return;
+    if (!avatar) return;
 
     avatar.classList.remove("level-up-shine");
     void avatar.offsetWidth;
@@ -223,7 +221,7 @@ function showExperienceReward(amount) {
 }
 
 function animateCoinReward(taskRow, amount) {
-    if (typeof Element.prototype.animate !== "function" || isReducedMotionEnabled()) {
+    if (typeof Element.prototype.animate !== "function") {
         return Promise.resolve(false);
     }
 
@@ -275,7 +273,7 @@ function animateCoinReward(taskRow, amount) {
 
 function animateTaskChestOpening(chest) {
     const openChestSource = "img/menu_chest_open.png";
-    if (typeof Element.prototype.animate !== "function" || isReducedMotionEnabled()) {
+    if (typeof Element.prototype.animate !== "function") {
         chest.src = openChestSource;
         return Promise.resolve();
     }
@@ -559,21 +557,13 @@ if (playerCard && profileToggle) {
 }
 
 if (gameShell) {
-    const reducedMotionEnabled = isReducedMotionEnabled();
-    const selectedPresentation = !reducedMotionEnabled && localStorage.getItem(graphicalPresentationKey) === "advanced"
+    const selectedPresentation = localStorage.getItem(graphicalPresentationKey) === "advanced"
         ? "advanced"
         : "default";
     graphicalPresentationOptions.forEach(option => {
         option.checked = option.value === selectedPresentation;
-        option.disabled = reducedMotionEnabled && option.value === "advanced";
     });
     document.documentElement.classList.toggle("graphical-advanced", selectedPresentation === "advanced");
-    if (reducedMotionEnabled) {
-        localStorage.setItem(graphicalPresentationKey, "default");
-    }
-    reduceMotionOptions.forEach(option => {
-        option.checked = (option.value === "on") === reducedMotionEnabled;
-    });
     const mobileLetterboxedEnabled = localStorage.getItem(mobileLetterboxedKey) === "true";
     mobileLetterboxedOptions.forEach(option => {
         option.checked = (option.value === "on") === mobileLetterboxedEnabled;
@@ -581,11 +571,7 @@ if (gameShell) {
 
     let activeInfoPanel = null;
     let optionsTransitionTimeout;
-    function setInfoPanel(panel, afterFade = false) {
-        if (!afterFade && isReducedMotionEnabled()) {
-            fadeThroughBlack(() => setInfoPanel(panel, true));
-            return;
-        }
+    function setInfoPanel(panel) {
         window.clearTimeout(optionsTransitionTimeout);
         const previousPanel = activeInfoPanel;
         if (previousPanel !== panel) {
@@ -615,7 +601,7 @@ if (gameShell) {
                 optionsTransitionTimeout = window.setTimeout(() => {
                     const previousElement = previousPanel === "options" ? optionsPanel : creditsPanel;
                     if (activeInfoPanel !== previousPanel) previousElement.hidden = true;
-                }, isReducedMotionEnabled() ? 180 : 340);
+                }, 340);
             }
             return;
         }
@@ -630,7 +616,7 @@ if (gameShell) {
                 optionsPanel.hidden = true;
                 creditsPanel.hidden = true;
             }
-        }, isReducedMotionEnabled() ? 180 : 340);
+        }, 340);
         (previousPanel === "credits" ? creditsButton : settingsButton).focus();
     }
 
@@ -642,11 +628,6 @@ if (gameShell) {
         details.addEventListener("toggle", () => playAquariumMenuSound(details.open));
     });
     graphicalPresentationOptions.forEach(option => {
-        option.addEventListener("change", () => {
-            if (option.checked) playSideNavigationSound("right");
-        });
-    });
-    reduceMotionOptions.forEach(option => {
         option.addEventListener("change", () => {
             if (option.checked) playSideNavigationSound("right");
         });
@@ -690,14 +671,6 @@ if (gameShell) {
             document.documentElement.classList.toggle("graphical-advanced", option.value === "advanced");
         });
     });
-    reduceMotionOptions.forEach(option => {
-        option.addEventListener("change", () => {
-            if (option.checked) {
-                setReducedMotion(option.value === "on");
-            }
-        });
-    });
-
     tabsContainer.addEventListener("click", event => {
         if (document.body.classList.contains("level-up-pending")) {
             event.preventDefault();
@@ -759,7 +732,7 @@ if (gameShell) {
         const aquariumActivePreviewFish = new Set();
         let aquariumPreviewAnimationFrame = 0;
         let aquariumPreviewLastFrameTime = null;
-        let aquariumScrollSyncTimeout = 0;
+        let aquariumScrollSyncFrame = 0;
         let aquariumSelectorIntroTimeout = 0;
         let createdAquariumCount = 1;
         let aquariumChoiceInProgress = false;
@@ -820,7 +793,6 @@ if (gameShell) {
             svg.classList.add("aquarium-preview-sand", className);
             svg.setAttribute("viewBox", "0 0 1 1");
             svg.setAttribute("preserveAspectRatio", "none");
-            svg.setAttribute("aria-hidden", "true");
             path.setAttribute("d", pathData);
             path.setAttribute("fill", "currentColor");
             svg.appendChild(path);
@@ -848,7 +820,7 @@ if (gameShell) {
             const fish = aquariumPreviewFishByCard.get(preview) || [];
             const aquariumNumber = Number(preview.dataset.aquariumNumber);
             const isSelectedOrAdjacent = Math.abs(aquariumNumber - selectedAquariumNumber) <= 1;
-            if (!isVisible || !isSelectedOrAdjacent || aquariumSelector.hidden || isReducedMotionEnabled()) {
+            if (!isVisible || !isSelectedOrAdjacent || aquariumSelector.hidden) {
                 fish.forEach(previewFish => aquariumActivePreviewFish.delete(previewFish));
                 return;
             }
@@ -875,7 +847,7 @@ if (gameShell) {
         }
 
         function startAquariumPreviewAnimation() {
-            if (aquariumPreviewAnimationFrame || aquariumActivePreviewFish.size === 0 || isReducedMotionEnabled()) return;
+            if (aquariumPreviewAnimationFrame || aquariumActivePreviewFish.size === 0) return;
             aquariumPreviewLastFrameTime = null;
             aquariumPreviewAnimationFrame = window.requestAnimationFrame(animateAquariumPreviewFish);
         }
@@ -1140,6 +1112,39 @@ if (gameShell) {
             }
         }
 
+        function layoutAquariumSelectorNumbers() {
+            const count = aquariumSelectorNumbers.children.length;
+            const width = aquariumSelectorNumbers.clientWidth;
+            const height = aquariumSelectorNumbers.clientHeight - 8;
+            if (!count || width <= 0 || height <= 0) return;
+
+            const gap = Math.min(10, Math.max(4, Math.round(width * 0.035)));
+            const minimumColumns = count > 1 && width >= 64 ? 2 : 1;
+            let bestColumns = minimumColumns;
+            let bestSize = 0;
+            for (let columns = minimumColumns; columns <= count; columns++) {
+                const rows = Math.ceil(count / columns);
+                const widthSize = (width - gap * (columns - 1)) / (columns * 1.12);
+                const heightSize = (height - gap * (rows - 1)) / (rows * 1.12);
+                const size = Math.min(68, widthSize, heightSize);
+                if (size > bestSize || (size === bestSize && columns > bestColumns)) {
+                    bestColumns = columns;
+                    bestSize = size;
+                }
+            }
+
+            const iconSize = Math.max(1, Math.floor(bestSize));
+            aquariumSelectorNumbers.style.setProperty("--aquarium-selector-columns", String(bestColumns));
+            aquariumSelectorNumbers.style.setProperty("--aquarium-selector-icon-size", `${iconSize}px`);
+            aquariumSelectorNumbers.style.setProperty("--aquarium-selector-icon-gap", `${gap}px`);
+            aquariumSelectorNumbers.style.setProperty(
+                "--aquarium-selector-number-font-size",
+                `${Math.max(9, Math.min(16, iconSize * 0.32))}px`
+            );
+        }
+
+        window.addEventListener("resize", layoutAquariumSelectorNumbers);
+
         function renderAquariumSelector() {
             aquariumPreviewObserver?.disconnect();
             aquariumSelectorStage.querySelectorAll(".aquarium-selector-preview").forEach(stopAquariumPreviewAnimations);
@@ -1221,7 +1226,6 @@ if (gameShell) {
                     for (let starNumber = 1; starNumber <= 4; starNumber++) {
                         const star = document.createElement("span");
                         star.className = `aquarium-preview-twinkle aquarium-preview-twinkle-${starNumber}`;
-                        star.setAttribute("aria-hidden", "true");
                         preview.appendChild(star);
                     }
                 }
@@ -1261,7 +1265,7 @@ if (gameShell) {
                 numberButton.className = "aquarium-selector-number";
                 numberButton.textContent = String(aquariumNumber);
                 const buttonBackground = selectorNumberButtonColors[aquariumNumber] ?? colors?.base;
-                if (buttonBackground) {
+                if (!isCreatePlaceholder && buttonBackground) {
                     numberButton.style.setProperty("--aquarium-selector-number-background", buttonBackground);
                 }
                 numberButton.classList.toggle("is-create-number", isCreatePlaceholder);
@@ -1279,10 +1283,10 @@ if (gameShell) {
             selectAquarium(selectedAquariumNumber, !aquariumSelector.hidden);
         }
 
-        function selectAquarium(aquariumNumber, scrollToPreview) {
+        function selectAquarium(aquariumNumber, scrollToPreview, playNavigationSound = true) {
             const previousAquariumNumber = selectedAquariumNumber;
             selectedAquariumNumber = aquariumNumber;
-            if (!aquariumSelector.hidden && aquariumNumber !== previousAquariumNumber) {
+            if (playNavigationSound && !aquariumSelector.hidden && aquariumNumber !== previousAquariumNumber) {
                 playSideNavigationSound(aquariumNumber < previousAquariumNumber ? "left" : "right");
             }
             syncAquariumPreviewAnimationRange();
@@ -1293,13 +1297,11 @@ if (gameShell) {
             aquariumSelectorStage.querySelectorAll(".aquarium-selector-preview").forEach(preview => {
                 const isSelected = Number(preview.dataset.aquariumNumber) === selectedAquariumNumber;
                 preview.classList.toggle("is-current", isSelected);
-                preview.setAttribute("aria-pressed", String(isSelected));
             });
             let selectedNumberButton = null;
             aquariumSelectorNumbers.querySelectorAll(".aquarium-selector-number").forEach(numberButton => {
                 const isSelected = Number(numberButton.textContent) === selectedAquariumNumber;
                 numberButton.classList.toggle("is-current", isSelected);
-                numberButton.setAttribute("aria-current", isSelected ? "true" : "false");
                 if (isSelected) selectedNumberButton = numberButton;
             });
             aquariumSelectorTitleCreate.hidden = !isCreatePlaceholder;
@@ -1314,19 +1316,19 @@ if (gameShell) {
                 }
                 if (scrollToPreview) {
                     selectedPreview.scrollIntoView({
-                        behavior: isReducedMotionEnabled() ? "auto" : "smooth",
+                        behavior: "smooth",
                         block: "center"
                     });
                 }
             } else if (scrollToPreview && selectedPreview) {
                 selectedPreview.scrollIntoView({
-                    behavior: isReducedMotionEnabled() ? "auto" : "smooth",
+                    behavior: "smooth",
                     block: "center"
                 });
             }
             if (scrollToPreview && selectedNumberButton) {
                 selectedNumberButton.scrollIntoView({
-                    behavior: isReducedMotionEnabled() ? "auto" : "smooth",
+                    behavior: "smooth",
                     block: "nearest"
                 });
             } else if (selectedNumberButton) {
@@ -1335,8 +1337,9 @@ if (gameShell) {
         }
 
         aquariumSelectorStage.addEventListener("scroll", () => {
-            window.clearTimeout(aquariumScrollSyncTimeout);
-            aquariumScrollSyncTimeout = window.setTimeout(() => {
+            if (aquariumScrollSyncFrame) return;
+            aquariumScrollSyncFrame = window.requestAnimationFrame(() => {
+                aquariumScrollSyncFrame = 0;
                 if (aquariumSelector.hidden) return;
                 const stageBounds = aquariumSelectorStage.getBoundingClientRect();
                 const stageCenter = stageBounds.top + stageBounds.height / 2;
@@ -1350,23 +1353,10 @@ if (gameShell) {
                     }, null);
                 const nearestAquariumNumber = Number(nearestPreview?.preview.dataset.aquariumNumber);
                 if (Number.isInteger(nearestAquariumNumber) && nearestAquariumNumber !== selectedAquariumNumber) {
-                    selectAquarium(nearestAquariumNumber, false);
+                    selectAquarium(nearestAquariumNumber, false, false);
                 }
-            }, 120);
-        }, { passive: true });
-
-        const aquariumPreviewMotionObserver = new MutationObserver(() => {
-            aquariumSelectorStage.querySelectorAll(".aquarium-selector-preview").forEach(preview => {
-                setAquariumPreviewAnimations(
-                    preview,
-                    preview.classList.contains("is-preview-visible")
-                );
             });
-        });
-        aquariumPreviewMotionObserver.observe(document.documentElement, {
-            attributes: true,
-            attributeFilter: ["class"]
-        });
+        }, { passive: true });
 
         function showAquariumUnlockMessage(requiredAquariumNumber) {
             aquariumUnlockMessage.textContent =
@@ -1396,7 +1386,7 @@ if (gameShell) {
                 if (!aquariumSelector.classList.contains("is-open")) {
                     aquariumSelector.hidden = true;
                 }
-            }, isReducedMotionEnabled() ? 0 : 560);
+            }, 560);
             if (restoreFocus) aquariumListButton.focus();
         }
 
@@ -1423,23 +1413,19 @@ if (gameShell) {
             aquariumSelector.classList.remove("is-intro-complete");
             aquariumSelector.hidden = false;
             aquariumSelector.inert = false;
+            layoutAquariumSelectorNumbers();
             selectAquarium(selectedAquariumNumber, false);
             aquariumSelector.classList.remove("is-open");
             gameShell.inert = true;
             gameShell.classList.add("aquarium-selector-open");
             document.body.classList.add("aquarium-selector-open");
-            if (isReducedMotionEnabled()) {
-                aquariumSelector.classList.add("is-open", "is-intro-complete");
-                selectAquarium(selectedAquariumNumber, true);
-            } else {
-                window.requestAnimationFrame(() => aquariumSelector.classList.add("is-open"));
-                aquariumSelectorIntroTimeout = window.setTimeout(() => {
-                    if (aquariumSelector.classList.contains("is-open")) {
-                        selectAquarium(selectedAquariumNumber, true);
-                        aquariumSelector.classList.add("is-intro-complete");
-                    }
-                }, 600);
-            }
+            window.requestAnimationFrame(() => aquariumSelector.classList.add("is-open"));
+            aquariumSelectorIntroTimeout = window.setTimeout(() => {
+                if (aquariumSelector.classList.contains("is-open")) {
+                    selectAquarium(selectedAquariumNumber, true);
+                    aquariumSelector.classList.add("is-intro-complete");
+                }
+            }, 600);
             aquariumSelectorStage.querySelector(".aquarium-selector-preview.is-current")?.focus();
         });
 
@@ -1505,7 +1491,6 @@ if (gameShell) {
                 return;
             }
             stopAquariumListMusic();
-            const reducedMotion = isReducedMotionEnabled();
             const destination = new URL(aquariumLink.href);
             destination.searchParams.set("from", "selector");
             destination.searchParams.set("aquarium", String(aquariumNumber));
@@ -1513,79 +1498,68 @@ if (gameShell) {
             if (isCreatingAquarium) {
                 destination.searchParams.set("newAquarium", "true");
                 aquariumSelector.classList.add("is-fading-to-black");
-                if (reducedMotion) {
-                    window.requestAnimationFrame(navigate);
-                } else {
-                    window.setTimeout(navigate, 650);
-                }
+                window.setTimeout(navigate, 650);
                 return;
             }
 
             aquariumSelector.classList.add("is-choosing");
             const zoomDuration = 850;
-            if (!reducedMotion) {
-                const tankBounds = previewTank.getBoundingClientRect();
-                if (tankBounds.width <= 0 || tankBounds.height <= 0) {
-                    aquariumSelector.classList.remove("is-choosing");
-                    aquariumChoiceInProgress = false;
-                    console.error("The selected aquarium preview has no visible size.");
-                    window.alert("Could not open the selected aquarium. Please try again.");
-                    return;
-                }
-                const zoomScale = Math.max(
-                    window.innerWidth / tankBounds.width,
-                    window.innerHeight / tankBounds.height
-                );
-                previewTank.style.setProperty(
-                    "--aquarium-preview-center-x",
-                    `${tankBounds.left + tankBounds.width / 2}px`
-                );
-                previewTank.style.setProperty(
-                    "--aquarium-preview-center-y",
-                    `${tankBounds.top + tankBounds.height / 2}px`
-                );
-                previewTank.style.setProperty(
-                    "--aquarium-preview-target-center-x",
-                    `${window.innerWidth / 2}px`
-                );
-                previewTank.style.setProperty(
-                    "--aquarium-preview-target-center-y",
-                    `${window.innerHeight / 2}px`
-                );
-                previewTank.style.setProperty("--aquarium-preview-width", `${tankBounds.width}px`);
-                previewTank.style.setProperty("--aquarium-preview-height", `${tankBounds.height}px`);
-                previewTank.style.setProperty("--aquarium-preview-zoom-scale", String(zoomScale));
-                previewBackground.style.setProperty(
-                    "--aquarium-preview-background-width",
-                    `${tankBounds.width}px`
-                );
-                previewBackground.style.setProperty(
-                    "--aquarium-preview-background-height",
-                    `${tankBounds.height}px`
-                );
-                previewBackground.style.setProperty(
-                    "--aquarium-preview-background-target-width",
-                    `${window.innerWidth / zoomScale}px`
-                );
-                previewBackground.style.setProperty(
-                    "--aquarium-preview-background-target-height",
-                    `${window.innerHeight / zoomScale}px`
-                );
-                document.body.appendChild(previewTank);
-                previewTank.classList.add("is-zooming");
-                previewBackground.classList.add("is-zooming");
+            const tankBounds = previewTank.getBoundingClientRect();
+            if (tankBounds.width <= 0 || tankBounds.height <= 0) {
+                aquariumSelector.classList.remove("is-choosing");
+                aquariumChoiceInProgress = false;
+                console.error("The selected aquarium preview has no visible size.");
+                window.alert("Could not open the selected aquarium. Please try again.");
+                return;
             }
-
-            if (reducedMotion) {
-                window.requestAnimationFrame(navigate);
-            } else {
-                void previewTank.offsetWidth;
-                window.requestAnimationFrame(() => {
-                    previewTank.classList.add("is-zooming-active");
-                    previewBackground.classList.add("is-zooming-active");
-                });
-                window.setTimeout(navigate, zoomDuration + 100);
-            }
+            const zoomScale = Math.max(
+                window.innerWidth / tankBounds.width,
+                window.innerHeight / tankBounds.height
+            );
+            previewTank.style.setProperty(
+                "--aquarium-preview-center-x",
+                `${tankBounds.left + tankBounds.width / 2}px`
+            );
+            previewTank.style.setProperty(
+                "--aquarium-preview-center-y",
+                `${tankBounds.top + tankBounds.height / 2}px`
+            );
+            previewTank.style.setProperty(
+                "--aquarium-preview-target-center-x",
+                `${window.innerWidth / 2}px`
+            );
+            previewTank.style.setProperty(
+                "--aquarium-preview-target-center-y",
+                `${window.innerHeight / 2}px`
+            );
+            previewTank.style.setProperty("--aquarium-preview-width", `${tankBounds.width}px`);
+            previewTank.style.setProperty("--aquarium-preview-height", `${tankBounds.height}px`);
+            previewTank.style.setProperty("--aquarium-preview-zoom-scale", String(zoomScale));
+            previewBackground.style.setProperty(
+                "--aquarium-preview-background-width",
+                `${tankBounds.width}px`
+            );
+            previewBackground.style.setProperty(
+                "--aquarium-preview-background-height",
+                `${tankBounds.height}px`
+            );
+            previewBackground.style.setProperty(
+                "--aquarium-preview-background-target-width",
+                `${window.innerWidth / zoomScale}px`
+            );
+            previewBackground.style.setProperty(
+                "--aquarium-preview-background-target-height",
+                `${window.innerHeight / zoomScale}px`
+            );
+            document.body.appendChild(previewTank);
+            previewTank.classList.add("is-zooming");
+            previewBackground.classList.add("is-zooming");
+            void previewTank.offsetWidth;
+            window.requestAnimationFrame(() => {
+                previewTank.classList.add("is-zooming-active");
+                previewBackground.classList.add("is-zooming-active");
+            });
+            window.setTimeout(navigate, zoomDuration + 100);
         }
         aquariumSelector.addEventListener("keydown", event => {
             if (aquariumChoiceInProgress) {
@@ -1634,7 +1608,6 @@ if (gameShell) {
         const selectedAquariumNumber = Number(localStorage.getItem(selectedAquariumStorageKey));
         const destination = new URL(aquariumLink.href);
         destination.searchParams.set("aquarium", String(isValidAquariumNumber(selectedAquariumNumber) ? selectedAquariumNumber : 1));
-        if (navigateWithReducedMotion(destination.href)) return;
         gameShell.classList.add("aquarium-transition");
         const transitionDuration = 950;
         window.setTimeout(() => window.location.assign(destination.href), transitionDuration);
@@ -1642,21 +1615,17 @@ if (gameShell) {
 }
 
 if (document.body.classList.contains("task-menu-page") && ["aquarium", "quiz"].includes(new URLSearchParams(window.location.search).get("from"))) {
-    if (isReducedMotionEnabled()) {
+    document.body.classList.add("task-menu-enter", "task-menu-transitioning");
+    void gameShell.offsetWidth;
+    window.requestAnimationFrame(() => {
+        document.body.classList.remove("task-menu-enter");
+        document.body.classList.add("task-menu-fading");
+        const transitionDuration = 1150;
         document.documentElement.classList.remove("task-menu-return");
-    } else {
-        document.body.classList.add("task-menu-enter", "task-menu-transitioning");
-        void gameShell.offsetWidth;
-        window.requestAnimationFrame(() => {
-            document.body.classList.remove("task-menu-enter");
-            document.body.classList.add("task-menu-fading");
-            const transitionDuration = 1150;
-            document.documentElement.classList.remove("task-menu-return");
-            document.body.classList.add("task-menu-ready");
-            playSideTabEntranceSound();
-            window.setTimeout(() => document.body.classList.remove("task-menu-transitioning", "task-menu-fading"), transitionDuration);
-        });
-    }
+        document.body.classList.add("task-menu-ready");
+        playSideTabEntranceSound();
+        window.setTimeout(() => document.body.classList.remove("task-menu-transitioning", "task-menu-fading"), transitionDuration);
+    });
 }
 
 const taskQuizLink = document.querySelector(".task-quiz-link");
@@ -1671,10 +1640,7 @@ taskQuizLink?.addEventListener("click", event => {
     document.documentElement.classList.add("task-quiz-transition-exiting");
     document.body.classList.add("task-quiz-transition-exiting");
 
-    window.setTimeout(
-        () => window.location.assign(destination.href),
-        isReducedMotionEnabled() ? 180 : 1500
-    );
+    window.setTimeout(() => window.location.assign(destination.href), 1500);
 });
 
 let closeActiveAquariumMenu = null;
