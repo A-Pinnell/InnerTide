@@ -49,6 +49,10 @@ namespace Inner_Tide.Controllers {
 
             var journal = await _context.Journals.SingleOrDefaultAsync(j => j.JournalId == journalId && j.UserId == user.Id);
 
+            if (journal == null) {
+                return NotFound();
+            }
+
             return Json(journal);
         }
 

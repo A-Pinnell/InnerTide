@@ -183,7 +183,7 @@ namespace Inner_TideMVCTest {
             var result = await controller.GetJournalEntry(2);
 
             //Assert
-            Assert.IsInstanceOfType(result, typeof(NotFound));
+            Assert.IsInstanceOfType(result, typeof(NotFoundResult));
         }
         #endregion
         #endregion

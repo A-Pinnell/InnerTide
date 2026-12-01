@@ -193,7 +193,12 @@ namespace Inner_TideMVCTest {
                 MonthlyTaskRegenerationCount = 5,
                 DailyLastFreeTaskRefreshAt = DateTime.UtcNow.AddDays(-2),
                 WeeklyLastFreeTaskRefreshAt = DateTime.UtcNow.AddDays(-8),
-                MonthlyLastFreeTaskRefreshAt = DateTime.UtcNow.AddMonths(-1).AddDays(-1)
+                MonthlyLastFreeTaskRefreshAt = DateTime.UtcNow.AddMonths(-1).AddDays(-1),
+                ProfileAvatarColour = "#00FFFF",
+                ProfileAvatarItemId = "6add5b7e9f3818e76e611c43",
+                ProfileAvatarName = "Yellowtail Amberjack",
+                ProfileAvatarSprite = "https://johnstonmatthew.github.io/InnerTideFishSprites/yellowtailamberjack.gif",
+                ProfileAvatarType = "fish"
             };
             await SeedTaskRefreshDataAsync(account);
 
@@ -223,7 +228,12 @@ namespace Inner_TideMVCTest {
                 MonthlyTaskRegenerationCount = 3,
                 DailyLastFreeTaskRefreshAt = now.AddHours(-12),
                 WeeklyLastFreeTaskRefreshAt = now.AddDays(-6),
-                MonthlyLastFreeTaskRefreshAt = now.AddMonths(-1).AddDays(1)
+                MonthlyLastFreeTaskRefreshAt = now.AddMonths(-1).AddDays(1),
+                ProfileAvatarColour = "#00FFFF",
+                ProfileAvatarItemId = "6add5b7e9f3818e76e611c43",
+                ProfileAvatarName = "Yellowtail Amberjack",
+                ProfileAvatarSprite = "https://johnstonmatthew.github.io/InnerTideFishSprites/yellowtailamberjack.gif",
+                ProfileAvatarType = "fish"
             };
             await SeedTaskRefreshDataAsync(account);
 
