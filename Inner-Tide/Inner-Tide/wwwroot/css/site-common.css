@@ -255,6 +255,17 @@ html.page-assets-ready::before {
     pointer-events: none;
 }
 
+html.aquarium-selector-entry.page-assets-loading::before,
+html.aquarium-selector-entry.page-assets-ready::before {
+    opacity: 0;
+    pointer-events: none;
+    transition: none;
+}
+
+html.aquarium-selector-entry.page-assets-loading::after {
+    display: none;
+}
+
 html.page-assets-loading::after {
     z-index: 2147483647;
     display: grid;
@@ -454,6 +465,7 @@ body.aquarium-page.journal-aquarium-returning {
 
 body.aquarium-page.aquarium-journal-exiting .aquarium-journal-sand-continuation {
     --continuation-offset: 15vh;
+    transition: top .85s cubic-bezier(.76, 0, .24, 1);
 }
 
 .aquarium-journal-sand-continuation::before {

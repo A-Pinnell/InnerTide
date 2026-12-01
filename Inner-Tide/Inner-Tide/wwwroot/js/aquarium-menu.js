@@ -602,10 +602,9 @@ async function purchaseStoreItem(_id, item) {
         body: formData
     });
 
-    console.log("Fetched Data");
-
     if (!res.ok) {
-        throw new Error("Failed to load items");
+        const message = (await res.text()).trim();
+        throw new Error(message || `Item purchase failed (${res.status}).`);
     }
 
     const result = await res.json();
@@ -743,7 +742,12 @@ async function renderStoreItems() {
 
             const item = document.createElement("div");
             item.setAttribute("value", i._id)
-            item.addEventListener("click", () => purchaseStoreItem(i._id, item));
+            item.addEventListener("click", () => {
+                purchaseStoreItem(i._id, item).catch(error => {
+                    console.error("Could not purchase aquarium item.", error);
+                    window.alert(error instanceof Error ? error.message : "Could not purchase aquarium item.");
+                });
+            });
             item.className = "store-item";
 
             item.innerHTML = `
@@ -1070,19 +1074,66 @@ if (document.body.classList.contains("aquarium-page")) {
     const feedingPelletPicker = document.querySelector("#feedingPelletPicker");
     const feedingStatus = document.querySelector("#feedingStatus");
     const heldPelletPreview = document.querySelector("#heldPelletPreview");
+    const isAndroidVersion = /Android/i.test(navigator.userAgent) || Boolean(window.InnerTideAndroid);
+    if (isAndroidVersion) document.body.classList.add("android-version");
     let pelletDropPending = false;
     let lastPointerX = 0;
     let lastPointerY = 0;
     let hideModeClockInterval;
+    let restoreAndroidFullscreenAfterHide = false;
+    let feedingControlsTransitionId = 0;
+    let feedingControlsExitTimeout = 0;
+
+    function showFeedingControls() {
+        if (!feedingControls) return;
+
+        const transitionId = ++feedingControlsTransitionId;
+        window.clearTimeout(feedingControlsExitTimeout);
+        feedingControlsExitTimeout = 0;
+        feedingControls.hidden = false;
+        window.requestAnimationFrame(() => {
+            if (transitionId === feedingControlsTransitionId
+                && document.body.classList.contains("aquarium-feeding-mode")) {
+                feedingControls.classList.add("is-visible");
+            }
+        });
+    }
+
+    function hideFeedingControls() {
+        if (!feedingControls) return;
+
+        const transitionId = ++feedingControlsTransitionId;
+        window.clearTimeout(feedingControlsExitTimeout);
+        feedingControlsExitTimeout = 0;
+        feedingControls.classList.remove("is-visible");
+        if (isReducedMotionEnabled()) {
+            feedingControls.hidden = true;
+            return;
+        }
+
+        feedingControlsExitTimeout = window.setTimeout(() => {
+            if (transitionId !== feedingControlsTransitionId
+                || document.body.classList.contains("aquarium-feeding-mode")) return;
+            feedingControls.hidden = true;
+            feedingControlsExitTimeout = 0;
+        }, 650);
+    }
 
     const updateHideModeClock = () => {
         const now = new Date();
         hideModeTime.dateTime = now.toISOString();
-        hideModeTime.textContent = new Intl.DateTimeFormat(undefined, {
+        const timeParts = new Intl.DateTimeFormat(undefined, {
             hour: "numeric",
             minute: "2-digit",
             second: "2-digit"
-        }).format(now);
+        }).formatToParts(now);
+        hideModeTime.replaceChildren(...timeParts.map(part => {
+            if (part.type !== "dayPeriod") return document.createTextNode(part.value);
+            const period = document.createElement("span");
+            period.className = "hide-mode-clock-period";
+            period.textContent = part.value;
+            return period;
+        }));
         hideModeDate.textContent = new Intl.DateTimeFormat(undefined, {
             weekday: "long",
             month: "long",
@@ -1106,10 +1157,7 @@ if (document.body.classList.contains("aquarium-page")) {
         dropFeedingPellet = null;
         if (heldPelletPreview) heldPelletPreview.hidden = true;
         if (feedingPelletPicker) feedingPelletPicker.hidden = true;
-        if (feedingControls) {
-            feedingControls.hidden = true;
-            feedingControls.classList.remove("is-visible");
-        }
+        hideFeedingControls();
         if (hideExitButton) {
             hideExitButton.hidden = true;
             const icon = hideExitButton.querySelector(".aquarium-icon-frame img");
@@ -1218,8 +1266,21 @@ if (document.body.classList.contains("aquarium-page")) {
                 return;
             }
 
-            updateHideModeClock();
-            hideModeClockInterval = window.setInterval(updateHideModeClock, 1000);
+            if (isAndroidVersion
+                && document.fullscreenElement
+                && typeof document.exitFullscreen === "function"
+                && typeof document.documentElement.requestFullscreen === "function") {
+                restoreAndroidFullscreenAfterHide = true;
+                document.exitFullscreen().catch(error => {
+                    restoreAndroidFullscreenAfterHide = false;
+                    console.error("Could not exit fullscreen to show the Android status bar.", error);
+                });
+            }
+            window.InnerTideAndroid?.setHideMode(true);
+            if (!isAndroidVersion) {
+                updateHideModeClock();
+                hideModeClockInterval = window.setInterval(updateHideModeClock, 1000);
+            }
             hideExitButton.hidden = false;
             window.requestAnimationFrame(() => {
                 document.body.classList.add("aquarium-hide-mode");
@@ -1236,6 +1297,13 @@ if (document.body.classList.contains("aquarium-page")) {
             }
             window.clearInterval(hideModeClockInterval);
             document.body.classList.remove("aquarium-hide-mode");
+            window.InnerTideAndroid?.setHideMode(false);
+            if (restoreAndroidFullscreenAfterHide) {
+                restoreAndroidFullscreenAfterHide = false;
+                document.documentElement.requestFullscreen().catch(error => {
+                    console.error("Could not restore fullscreen after hide mode.", error);
+                });
+            }
             hideButton.focus({ preventScroll: true });
             window.setTimeout(() => {
                 hideExitButton.hidden = true;
@@ -1251,8 +1319,7 @@ if (document.body.classList.contains("aquarium-page")) {
             const icon = hideExitButton.querySelector(".aquarium-icon-frame img");
             if (icon) icon.src = "../img/close_icon.png";
             hideExitButton.querySelector(".aquarium-menu-label").textContent = "";
-            feedingControls.hidden = false;
-            window.requestAnimationFrame(() => feedingControls.classList.add("is-visible"));
+            showFeedingControls();
         });
     }
 
@@ -1285,9 +1352,12 @@ if (document.body.classList.contains("aquarium-page")) {
         if (heldFeedingPelletType) updateHeldPelletPreview();
     });
 
+    const enteredFromSelector = document.body.classList.contains("aquarium-selector-enter");
     if (isReducedMotionEnabled()) {
         document.body.classList.remove("aquarium-enter");
         document.body.classList.add("aquarium-ready");
+        document.body.classList.remove("aquarium-selector-enter");
+        document.body.classList.remove("aquarium-new-enter");
     }
     window.requestAnimationFrame(() => {
         if (isReducedMotionEnabled()) return;
@@ -1295,7 +1365,13 @@ if (document.body.classList.contains("aquarium-page")) {
         window.setTimeout(() => {
             document.body.classList.add("aquarium-ready");
             playSideTabEntranceSound();
-        }, 1000);
+            document.body.classList.remove("aquarium-new-enter");
+            if (enteredFromSelector) {
+                window.setTimeout(() => {
+                    document.body.classList.remove("aquarium-selector-enter");
+                }, 850);
+            }
+        }, enteredFromSelector ? 650 : 1000);
     });
 }
 

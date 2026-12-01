@@ -369,3 +369,5 @@ FodyWeavers.xsd
 build.bat
 /Compiled Build
 /Inner-Tide/InnerTideAndroid
+.vercel
+.env*

@@ -1,0 +1,11 @@
+/Compiled Build/
+/Inner-Tide/InnerTideCompiled/
+/Inner-Tide/InnerTide.Desktop/
+/Inner-Tide/Inner-Tide/bin/
+/Inner-Tide/Inner-Tide/obj/
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+**/.env*
+**/appsettings.Development.json

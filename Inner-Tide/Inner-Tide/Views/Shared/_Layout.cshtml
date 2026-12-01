@@ -24,8 +24,14 @@
                 document.documentElement.classList.add("task-quiz-transition-pending");
             }
             const transitionSource = new URLSearchParams(window.location.search).get("from");
+            if (transitionSource === "selector") {
+                document.documentElement.classList.add("aquarium-selector-entry");
+            }
             if (transitionSource === "aquarium") {
                 document.documentElement.classList.add("aquarium-transition-return");
+            }
+            if (transitionSource === "journal") {
+                document.documentElement.classList.add("journal-aquarium-transition-pending");
             }
             if (transitionSource === "aquarium-journal") {
                 document.documentElement.classList.add("aquarium-journal-transition-pending");
