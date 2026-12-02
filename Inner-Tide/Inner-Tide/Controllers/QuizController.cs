@@ -247,6 +247,7 @@ namespace Inner_Tide.Controllers
             }
             ViewData["QuizReward"] = quiz.CoinRewards;
             ViewData["QuizCardColor"] = QuizCardColors[colorIndex ?? 0];
+            ViewData["QuizId"] = quiz.QuizId;
 
             var existingUserQuestions = await _context.QuizQuestions
                 .AsNoTracking()
@@ -328,6 +329,10 @@ namespace Inner_Tide.Controllers
             var quiz = await _context.Quizzes
                 .AsNoTracking()
                 .SingleOrDefaultAsync(candidate => candidate.QuizId == quizQuestion.QuizId);
+            if (!user.FirstTimeLogin && quiz?.QuizTitle != Quiz.SetupQuizTitle) {
+                return Forbid();
+            }
+
             if (quiz?.QuizTitle == Quiz.SetupQuizTitle) {
                 quizQuestion.AnswerValue = answerValue;
                 await _context.SaveChangesAsync();

@@ -13,14 +13,11 @@
 }
 
 <body class="question-page @(setupQuiz ? "setup-quiz-page" : "")">
-    <main class="question-screen" data-setup-quiz="@setupQuiz.ToString().ToLowerInvariant()" data-quiz-card-color="@(setupQuiz ? "purple" : quizCardColor)" data-quiz-reward="@((int?)ViewData["QuizReward"] ?? 0)" data-save-answer-url="@Url.Action("SaveAnswer", "Quiz")" data-quiz-completed-url="@Url.Action("MyInnerTide", "Users", new { from = "quiz" })">
+    <main class="question-screen" data-setup-quiz="@setupQuiz.ToString().ToLowerInvariant()" data-quiz-id="@((int?)ViewData["QuizId"] ?? 0)" data-quiz-card-color="@(setupQuiz ? "purple" : quizCardColor)" data-quiz-reward="@((int?)ViewData["QuizReward"] ?? 0)" data-save-answer-url="@Url.Action("SaveAnswer", "Quiz")" data-quiz-completed-url="@Url.Action("MyInnerTide", "Users", new { from = "quiz" })">
         <div class="question-background"></div>
         <section class="question-copy">
             <p class="question-number">
                 Question <span id="questionNumber">1</span>
-                @if (!setupQuiz) {
-                    <span> / @quizQuestions.Count</span>
-                }
             </p>
             <h1 id="questionPrompt">@(quizQuestions.FirstOrDefault()?.Question?.QuestionTitle ?? "No questions are available.")</h1>
         </section>
@@ -69,12 +66,10 @@
                 <span></span>
             </button>
         </section>
-        @if (setupQuiz) {
-            <div class="setup-quiz-progress" id="setupQuizProgress">
-                <span class="setup-quiz-progress-fill" id="setupQuizProgressFill"></span>
-                <img class="setup-quiz-progress-fish" id="setupQuizProgressFish" src="~/img/quiz-fish.png" alt="">
-            </div>
-        }
+        <div class="quiz-progress" id="quizProgress">
+            <span class="quiz-progress-fill" id="quizProgressFill"></span>
+            <img class="quiz-progress-fish" id="quizProgressFish" src="~/img/quiz-fish.png" alt="">
+        </div>
         <p class="question-save-error" id="questionSaveError" hidden>Could not save your answer. Please try again.</p>
         <div class="question-reward-overlay" id="questionRewardOverlay" hidden>
             <div class="question-reward-counter">

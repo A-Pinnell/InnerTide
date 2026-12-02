@@ -41,6 +41,17 @@ Music and Sound Effects are also included
 Inner Tide can be downloaded either by downloading the entire Github project and opening/running it through Visual Studio, or downloaded the packaged .exe in the release tab
 
 # Running the Application
+Account registration sends a four-digit email verification code before creating the account. Configure `EmailSettings:SmtpServer`, `EmailSettings:Port`, `EmailSettings:SenderName`, `EmailSettings:SenderEmail`, `EmailSettings:Username`, and `EmailSettings:Password` using .NET User Secrets for local development and environment variables for deployment. Environment variable names use double underscores (for example, `EmailSettings__Password`). Keep SMTP credentials out of tracked files. The sender address must be authorized by your email provider.
+
+In Development only, SMTP certificate revocation lookups are disabled to support networks that cannot reach the certificate authority's revocation service; certificate chain and hostname validation remain enabled. Other environments keep revocation checking enabled.
+
+Verification codes expire after 10 minutes and allow five attempts; registration and email-change codes can be resent every 30 seconds. Pending registration, email-change, and password-reset verification state is held in the app's in-memory cache, so a restart clears active verifications. No database migration is required.
+
+Email address changes from account settings are saved only after a verification code sent to the new address is confirmed.
+Authenticated users can also change their password from account settings after confirming their current password.
+Password recovery requires verifying a code sent to the account email before a reset can be completed.
+
+New users must complete the setup quiz before accessing other pages. Unfinished users are returned to the welcome flow, and setup quiz endpoints are restricted to setup questions.
 
 # Running the Tests
 In the Project Solution, right click the 

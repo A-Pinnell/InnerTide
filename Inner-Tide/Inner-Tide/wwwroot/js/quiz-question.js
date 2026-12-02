@@ -22,9 +22,9 @@ if (questionScreen) {
     const questionPrompt = questionScreen.querySelector("#questionPrompt");
     const answerTrack = questionScreen.querySelector("#answerTrack");
     const answerFish = questionScreen.querySelector("#answerFish");
-    const setupQuizProgress = questionScreen.querySelector("#setupQuizProgress");
-    const setupQuizProgressFill = questionScreen.querySelector("#setupQuizProgressFill");
-    const setupQuizProgressFish = questionScreen.querySelector("#setupQuizProgressFish");
+    const quizProgress = questionScreen.querySelector("#quizProgress");
+    const quizProgressFill = questionScreen.querySelector("#quizProgressFill");
+    const quizProgressFish = questionScreen.querySelector("#quizProgressFish");
     const answerButtons = Array.from(questionScreen.querySelectorAll(".answer-choice"));
     const nextButton = questionScreen.querySelector("#nextQuestion");
     const previousButton = questionScreen.querySelector("#previousQuestion");
@@ -46,19 +46,19 @@ if (questionScreen) {
         !questionSaveError ||
         quizQuestionIds.length !== questions.length ||
         quizQuestionIds.some(questionId => !Number.isSafeInteger(questionId) || questionId < 1) ||
-        (isSetupQuiz && (!setupQuizProgress || !setupQuizProgressFill || !setupQuizProgressFish)) ||
+        !quizProgress ||
+        !quizProgressFill ||
+        !quizProgressFish ||
         (!isSetupQuiz && !quitControl) ||
         (isSetupQuiz && (!setupQuizForm || !setupQuizCompleted))) {
         throw new Error("The question screen requires its prompt, answers, and navigation controls.");
     }
 
-    function updateSetupQuizProgress(completedCount) {
-        if (!isSetupQuiz || !setupQuizProgress || !setupQuizProgressFill || !setupQuizProgressFish) return;
-
+    function updateQuizProgress(completedCount) {
         const progress = Math.min(1, Math.max(0, completedCount / questions.length));
         const percentage = `${progress * 100}%`;
-        setupQuizProgressFill.style.width = percentage;
-        setupQuizProgressFish.style.left = percentage;
+        quizProgressFill.style.width = percentage;
+        quizProgressFish.style.left = percentage;
     }
 
     if (isSetupQuiz) {
@@ -160,9 +160,9 @@ if (questionScreen) {
 
     function advanceQuestion(saveResult) {
         if (currentQuestion === questions.length - 1) {
+            updateQuizProgress(questions.length);
             if (isSetupQuiz && setupQuizForm && setupQuizCompleted) {
                 setupQuizCompleted.value = "true";
-                updateSetupQuizProgress(questions.length);
                 window.setTimeout(
                     () => setupQuizForm.requestSubmit(),
                     1000
@@ -177,7 +177,7 @@ if (questionScreen) {
             showQuizReward(saveResult.reward);
             return;
         }
-        updateSetupQuizProgress(currentQuestion + 1);
+        updateQuizProgress(currentQuestion + 1);
         currentQuestion += 1;
         renderQuestion(true);
     }

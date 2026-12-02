@@ -1,4 +1,4 @@
-P3 - Version 2.0
+P3
 - Additional Quizzes are now acessiable, allowing you to curate your My Inner Tide stats to be more specific to you.
 - The Regenerate Tasks button now works as initally planned, seperated based on date category and resetting per day/week/month depending on date category
 - Tapping in empty spots in the Aquarium will now attract fish or scare away fish based on number of taps
@@ -20,7 +20,7 @@ P3 - Version 2.0
 - More fish, more objects!
 - Various bug fixes
 
-P4 - Version 3.0
+P4
 - The Journal menu now exists, allowing you to write and save journal entries to the database
 - Journal entries can now be viewed, created, and deleted, with improved menu animations and transitions
 - Player levels now display from account data, with task completion granting experience toward level progression
@@ -34,7 +34,7 @@ P4 - Version 3.0
 - Pearls can now be earned from tasks, additional quizzes, feeding fish, viewing fish information for the first time, and purchasing fish
 - Level-up and reward popups now appear when earning pearls in the quiz and aquarium menus
 
-P5 - Version 4.0
+P5 - Version 1.0
 - Inner Tide has been ported to Android, with some exclusive features such as haptic feedback and other fun secrets
 - Responsiveness on all menus have been added
 - Added a letterbox scaling option, if you prefer a 1920x1080 view on your device
@@ -42,4 +42,16 @@ P5 - Version 4.0
 - Tanks reaching 100% completion now show a completion popup with music and options to continue or start a new aquarium
 - Aquarium 5 theming has been enhanced with rising twinkling stars, blue-tinted fish helmets, floating fish, and new glass-tap sounds
 - Changed music and sound effects
-- Additional visual improvements and bug fixes
+- New accounts must verify their email address before registration is completed, with a code popup and a resend option after 30 seconds
+- Password recovery now requires verifying a code sent to the account email before resetting the password
+- Email address changes are saved only after verifying a code sent to the new address
+- The setup quiz must be completed before accessing the rest of the app
+- Username and email changes now use separate popups that confirm your current password
+- Passwords can now be changed from Account Settings after confirming the current password
+- You can now customize your profile picture using unlocked items, with locked items grouped separately and their required levels shown
+- The Aquarium List menu has been overhauled, with a faster smoother design and unique music
+- Additional quizzes now show progress bars without total question counts
+- Quiz question screens now adapt better to different screen sizes and match the selected quiz card color
+- Task and options menus have improved custom scrollbars pulled from the journal menu
+- Aquarium focus and journal screens have received usability and responsive layout improvements
+- Various visual improvements and bug fixes

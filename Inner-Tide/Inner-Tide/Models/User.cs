@@ -51,22 +51,22 @@ namespace Inner_Tide.Models {
 
         [Required]
         [MaxLength(16)]
-        public string ProfileAvatarType { get; set; }
+        public string ProfileAvatarType { get; set; } = string.Empty;
 
         [Required]
         [MaxLength(128)]
-        public string ProfileAvatarItemId { get; set; }
+        public string ProfileAvatarItemId { get; set; } = string.Empty;
 
         [Required]
         [MaxLength(2048)]
-        public string ProfileAvatarSprite { get; set; }
+        public string ProfileAvatarSprite { get; set; } = string.Empty;
 
         [Required]
         [MaxLength(256)]
-        public string ProfileAvatarName { get; set; }
+        public string ProfileAvatarName { get; set; } = string.Empty;
 
         [Required]
         [MaxLength(7)]
-        public string ProfileAvatarColour{ get; set; }
+        public string ProfileAvatarColour { get; set; } = "#000000";
     }
 }

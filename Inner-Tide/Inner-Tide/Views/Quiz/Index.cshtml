@@ -32,8 +32,12 @@
             experienceForNextLevel = currentUser.XPForNextLevel;
             userName = currentUser.UserName ?? userName;
             profileAvatarType = currentUser.ProfileAvatarType ?? "";
-            profileAvatarSprite = currentUser.ProfileAvatarSprite ?? profileAvatarSprite;
-            profileAvatarName = currentUser.ProfileAvatarName ?? profileAvatarName;
+            if (!string.IsNullOrWhiteSpace(currentUser.ProfileAvatarSprite)) {
+                profileAvatarSprite = currentUser.ProfileAvatarSprite;
+            }
+            if (!string.IsNullOrWhiteSpace(currentUser.ProfileAvatarName)) {
+                profileAvatarName = currentUser.ProfileAvatarName;
+            }
             if (currentUser.ProfileAvatarColour is { } savedColor
                 && ProfileAvatarColours.IsValidHexColor(savedColor)) {
                 ProfileAvatarColour = savedColor;
@@ -111,7 +115,8 @@
                            asp-area="" asp-controller="Quiz" asp-action="Question" asp-route-id="@quiz.QuizId"
                            asp-route-colorIndex="@(index % cardColors.Length)"
                            tabindex="@(quizCard.IsCompleted ? "-1" : "0")"
-                           data-completed="@quizCard.IsCompleted.ToString().ToLowerInvariant()">
+                           data-completed="@quizCard.IsCompleted.ToString().ToLowerInvariant()"
+                           data-quiz-id="@quiz.QuizId">
                             <span class="card-watermark">@((index + 1).ToString("00"))</span>
                             @if (quizCard.IsCompleted) {
                                 <span class="quiz-lock-icon">

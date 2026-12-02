@@ -6,13 +6,14 @@
 </head>
 <body>
     <section class="help-popup" id="helpPopup" hidden>
-        <div class="help-popup-card">
-            <button class="help-popup-close" id="helpPopupClose" type="button">
-                <img src="/img/close_icon.png" alt="">
-            </button>
-            <p class="help-popup-subtitle" id="helpPopupSubtitle"></p>
-            <h2 id="helpPopupTitle">TIDE GUIDE</h2>
-            <div class="help-popup-content" id="helpPopupContent">
+        <div class="help-popup-shell">
+            <div class="help-popup-card">
+                <button class="help-popup-close" id="helpPopupClose" type="button">
+                    <img src="/img/close_icon.png" alt="">
+                </button>
+                <p class="help-popup-subtitle" id="helpPopupSubtitle"></p>
+                <h2 id="helpPopupTitle">TIDE GUIDE</h2>
+                <div class="help-popup-content" id="helpPopupContent" tabindex="0" role="region" aria-label="Tide Guide details">
                 <section data-help-page="task-menu">
                     <h3>Choose and complete tasks</h3>
                     <p>Use Daily, Weekly, or Monthly to switch task lists. Select a task to complete it and earn coins and experience. Priority tasks are marked and award extra experience.</p>
@@ -81,220 +82,22 @@
                     <h3>Finish or quit</h3>
                     <p>After the final answer, review your coin reward before returning to the Quiz Menu. On a regular quiz, use Quit to leave early.</p>
                 </section>
+                </div>
             </div>
+            <svg id="helpPopupScrollbar" class="help-popup-scrollbar" viewBox="0 0 100 100"
+                 preserveAspectRatio="none" aria-hidden="true">
+                <path class="task-scrollbar-hit-area"
+                      d="M 0 0 C 55 0 100 2 100 4 L 100 96 C 100 98 55 100 0 100" />
+                <path class="task-scrollbar-track"
+                      d="M 0 0 C 55 0 100 2 100 4 L 100 96 C 100 98 55 100 0 100" />
+                <path class="task-scrollbar-thumb"
+                      d="M 0 0 C 55 0 100 2 100 4 L 100 96 C 100 98 55 100 0 100" />
+            </svg>
         </div>
     </section>
 
-    <style>
-        .help-popup[hidden] {
-            display: none;
-        }
 
-        .help-popup {
-            position: fixed;
-            z-index: 2000;
-            inset: 0;
-            display: grid;
-            place-items: center;
-            padding: clamp(14px, 3vw, 36px);
-            background: rgba(3, 18, 38, .52);
-            -webkit-backdrop-filter: blur(9px);
-            backdrop-filter: blur(9px);
-        }
 
-        .help-popup-card {
-            position: relative;
-            display: flex;
-            width: min(820px, 100%);
-            max-height: min(86vh, 900px);
-            flex-direction: column;
-            gap: 16px;
-            overflow: hidden;
-            padding: clamp(24px, 5vw, 48px);
-            border: 8px solid transparent;
-            border-radius: 30px;
-            background:
-                linear-gradient(145deg, rgba(151, 45, 122, .24), rgba(104, 49, 145, .3) 48%, rgba(57, 34, 100, .36)) padding-box,
-                linear-gradient(135deg, rgba(244, 202, 255, .98), rgba(198, 71, 154, .95) 24%, rgba(129, 72, 185, .98) 52%, rgba(181, 76, 151, .96) 78%, rgba(236, 199, 255, .98)) border-box;
-            -webkit-backdrop-filter: blur(28px) saturate(165%);
-            backdrop-filter: blur(28px) saturate(165%);
-            box-shadow:
-                0 18px 60px rgba(0, 0, 0, .4),
-                0 0 32px rgba(158, 69, 196, .36),
-                inset 0 0 0 2px rgba(255, 248, 255, .62),
-                inset 0 0 0 5px rgba(165, 88, 199, .2),
-                inset 0 1px 1px rgba(255, 255, 255, .78),
-                inset 0 -18px 38px rgba(119, 49, 155, .26);
-            color: #fff;
-            opacity: 1;
-        }
 
-        .help-popup-card > * {
-            opacity: 1;
-        }
-
-        .help-popup-subtitle {
-            margin: 0;
-            color: #f2c7ee;
-            font: 700 14px/1.2 "Neuropolx", sans-serif;
-        }
-
-        .help-popup-card h2 {
-            margin: 0;
-            font: 400 clamp(30px, 5vw, 48px)/1.1 "Aquino", "Neuropolx", sans-serif;
-        }
-
-        .help-popup-content {
-            overflow-y: auto;
-            padding: 2px 8px 2px 2px;
-        }
-
-        .help-popup-content h3 {
-            margin: 18px 0 6px;
-            color: #edb6e4;
-            font-size: clamp(18px, 2.4vw, 22px);
-        }
-
-        .help-popup-content h3:first-child {
-            margin-top: 0;
-        }
-
-        .help-popup-content p {
-            margin: 0;
-            font: 16px/1.55 Arial, sans-serif;
-        }
-
-        .help-popup-close,
-        .help-popup-done {
-            border: 0;
-            color: #fff;
-            cursor: pointer;
-        }
-
-        .help-popup-close {
-            position: absolute;
-            top: 14px;
-            right: 18px;
-            width: 42px;
-            height: 42px;
-            padding: 3px;
-            background: transparent;
-        }
-
-        .help-popup-close img {
-            display: block;
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-        }
-
-        .help-popup-done {
-            align-self: flex-end;
-            min-width: 130px;
-            min-height: 48px;
-            padding: 10px 24px;
-            border-radius: 14px;
-            background: #8d32b5;
-            font: 700 18px/1.2 Arial, sans-serif;
-        }
-
-        .help-popup-close:hover,
-        .help-popup-done:hover {
-            filter: brightness(1.12);
-        }
-
-        @media (max-width: 520px) {
-            .help-popup-card {
-                max-height: 90vh;
-                gap: 12px;
-                padding: 24px 20px;
-                border-radius: 22px;
-            }
-
-            .help-popup-content p {
-                font-size: 15px;
-            }
-        }
-    </style>
-
-    <script>
-        (() => {
-            const popup = document.querySelector("#helpPopup");
-            const closeButton = document.querySelector("#helpPopupClose");
-            const doneButton = document.querySelector("#helpPopupDone");
-            const subtitle = document.querySelector("#helpPopupSubtitle");
-            const sections = [...popup.querySelectorAll("[data-help-page]")];
-            const main = document.querySelector("main");
-            const pageSubtitles = {
-                "aquarium-editor": "Aquarium Editor",
-                "aquarium-actions": "Aquarium Actions",
-                "aquarium-list": "Aquarium List",
-                aquarium: "Aquarium",
-                "quiz-question": "Quiz Question",
-                "quiz-menu": "Quiz Menu",
-                "task-menu": "Task Menu"
-            };
-
-            function getActivePage() {
-                if (document.body.classList.contains("aquarium-page")) {
-                    if (document.body.classList.contains("editor-mode")) return "aquarium-editor";
-                    if (document.body.classList.contains("aquarium-feeding-mode")) return "aquarium-actions";
-                    return "aquarium";
-                }
-                return document.body.classList.contains("question-page")
-                    ? "quiz-question"
-                    : document.body.classList.contains("quiz-menu-page")
-                        ? "quiz-menu"
-                        : "task-menu";
-            }
-
-            function updateGuideContent(activePage = getActivePage()) {
-                subtitle.textContent = pageSubtitles[activePage] ?? "Task Menu";
-                sections.forEach(section => {
-                    section.hidden = section.dataset.helpPage !== activePage;
-                });
-            }
-
-            let lastFocusedElement = null;
-            let mainWasInert = false;
-            function closeHelp() {
-                popup.hidden = true;
-                if (main) main.inert = mainWasInert;
-                const isVisible = element => element?.isConnected &&
-                    element.getClientRects().length > 0 &&
-                    getComputedStyle(element).visibility !== "hidden" &&
-                    Number(getComputedStyle(element).opacity) > 0;
-                const focusTarget = isVisible(lastFocusedElement)
-                    ? lastFocusedElement
-                    : [...document.querySelectorAll(".help-button")].find(isVisible);
-                focusTarget?.focus();
-            }
-
-            document.addEventListener("click", event => {
-                const button = event.target instanceof Element
-                    ? event.target.closest(".help-button")
-                    : null;
-                if (!button) return;
-
-                lastFocusedElement = button;
-                mainWasInert = Boolean(main?.inert);
-                updateGuideContent(button.classList.contains("aquarium-selector-help-button")
-                    ? "aquarium-list"
-                    : getActivePage());
-                popup.hidden = false;
-                if (main) main.inert = true;
-                closeButton.focus();
-            });
-
-            closeButton.addEventListener("click", closeHelp);
-            doneButton?.addEventListener("click", closeHelp);
-            popup.addEventListener("click", event => {
-                if (event.target === popup) closeHelp();
-            });
-            document.addEventListener("keydown", event => {
-                if (event.key === "Escape" && !popup.hidden) closeHelp();
-            });
-        })();
-    </script>
 </body>
 </html>

@@ -209,6 +209,7 @@
             <button class="aquariumMenuBtn aquarium-hide-button" id="aquariumHideButton" type="button">
                 <span class="aquarium-icon-frame">
                     <img src="../img/close_crab.png" alt="">
+                    <img class="aquarium-hide-show-icon" src="../img/open_crab.png" alt="" aria-hidden="true">
                 </span>
                 <span class="aquarium-menu-label">Hide</span>
             </button>
@@ -260,11 +261,31 @@
                     <button class="store-tab active" type="button" data-category="fish" data-position="center">Fish</button>
                     <button class="store-tab" type="button" data-category="objects" data-position="right">Objects</button>
                 </div>
-                <div class="store-catalog" id="inventoryFish">
-                    <div class="store-items"></div>
+                <div class="editor-inventory-catalog-frame" id="editorInventoryFishFrame">
+                    <div class="store-catalog" id="inventoryFish">
+                        <div class="store-items"></div>
+                    </div>
+                    <p class="editor-inventory-empty-state" id="editorInventoryFishEmpty" role="status" hidden>
+                        Looking a bit dry in here... Why not try buying some items?
+                    </p>
+                    <svg id="editorInventoryFishScrollbar" class="task-scrollbar editor-inventory-scrollbar" viewBox="0 0 100 100" preserveAspectRatio="none">
+                        <path class="task-scrollbar-hit-area" d="M 0 0 C 55 0 100 2 100 4 L 100 96 C 100 98 55 100 0 100" />
+                        <path class="task-scrollbar-track" d="M 0 0 C 55 0 100 2 100 4 L 100 96 C 100 98 55 100 0 100" />
+                        <path class="task-scrollbar-thumb" d="M 0 0 C 55 0 100 2 100 4 L 100 96 C 100 98 55 100 0 100" />
+                    </svg>
                 </div>
-                <div class="store-catalog" id="inventoryObjects" hidden>
-                    <div class="store-items"></div>
+                <div class="editor-inventory-catalog-frame" id="editorInventoryObjectsFrame" hidden>
+                    <div class="store-catalog" id="inventoryObjects">
+                        <div class="store-items"></div>
+                    </div>
+                    <p class="editor-inventory-empty-state" id="editorInventoryObjectsEmpty" role="status" hidden>
+                        Looking a bit dry in here... Why not try buying some items?
+                    </p>
+                    <svg id="editorInventoryObjectsScrollbar" class="task-scrollbar editor-inventory-scrollbar" viewBox="0 0 100 100" preserveAspectRatio="none">
+                        <path class="task-scrollbar-hit-area" d="M 0 0 C 55 0 100 2 100 4 L 100 96 C 100 98 55 100 0 100" />
+                        <path class="task-scrollbar-track" d="M 0 0 C 55 0 100 2 100 4 L 100 96 C 100 98 55 100 0 100" />
+                        <path class="task-scrollbar-thumb" d="M 0 0 C 55 0 100 2 100 4 L 100 96 C 100 98 55 100 0 100" />
+                    </svg>
                 </div>
             </section>
 
@@ -315,6 +336,7 @@
             <button class="aquariumMenuBtn aquarium-hide-exit" id="aquariumHideExit" type="button" hidden>
                 <span class="aquarium-icon-frame">
                     <img src="../img/open_crab.png" alt="">
+                    <img class="aquarium-hide-hide-icon aquarium-hide-alternate-icon" src="../img/close_crab.png" alt="" aria-hidden="true">
                 </span>
                 <span class="aquarium-menu-label">Show</span>
             </button>

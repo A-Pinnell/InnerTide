@@ -15,21 +15,49 @@
 
         <section class="auth-panel">
             <div class="auth-view">
-                <h1> Verify Email </h1>
-                <form asp-action="VerifyEmail" method="post">
-                    <fieldset>
-                        <div class="auth-field">
-                            <label asp-for="Email" class="form-label"></label>
-                            <input asp-for="Email" class="form-control" type="email" autocomplete="email" placeholder="you@email.com" />
-                            <span asp-validation-for="Email" class="auth-error"></span>
-                        </div>
+                @if (Model.CodeSent) {
+                    <h1>Enter Verification Code</h1>
+                    <p class="auth-instructions">If an account exists for <strong>@Model.Email</strong>, a 4-digit code has been sent to its email address.</p>
+                    @if (!string.IsNullOrWhiteSpace(Model.StatusMessage)) {
+                        <p class="auth-error" role="status">@Model.StatusMessage</p>
+                    }
+                    <form asp-action="VerifyEmailCode" method="post">
+                        @Html.AntiForgeryToken()
+                        <fieldset>
+                            <input type="hidden" name="challengeId" value="@Model.ChallengeId" />
+                            <div class="auth-field">
+                                <label for="passwordResetCode">4-digit verification code</label>
+                                <input id="passwordResetCode" name="code" type="text" inputmode="numeric"
+                                       autocomplete="one-time-code" maxlength="4" pattern="[0-9]{4}"
+                                       placeholder="0000" required />
+                            </div>
+                            <div class="auth-actions">
+                                <button type="submit" class="auth-submit"> Verify Code </button>
+                                <a asp-controller="Users" asp-action="VerifyEmail" class="auth-switch"> Use a Different Email </a>
+                            </div>
+                        </fieldset>
+                    </form>
+                } else {
+                    <h1>Verify Email</h1>
+                    @if (!string.IsNullOrWhiteSpace(Model.StatusMessage)) {
+                        <p class="auth-error" role="status">@Model.StatusMessage</p>
+                    }
+                    <form asp-action="VerifyEmail" method="post">
+                        @Html.AntiForgeryToken()
+                        <fieldset>
+                            <div class="auth-field">
+                                <label asp-for="Email" class="form-label"></label>
+                                <input asp-for="Email" class="form-control" type="email" autocomplete="email" placeholder="you@email.com" />
+                                <span asp-validation-for="Email" class="auth-error"></span>
+                            </div>
 
-                        <div class="auth-actions">
-                            <button type="submit" class="auth-submit"> Confirm Email </button>
-                            <a asp-controller="Users" asp-action="Index" asp-route-skipStartupVideo="true" class="auth-switch"> Back </a>
-                        </div>
-                    </fieldset>
-                </form>
+                            <div class="auth-actions">
+                                <button type="submit" class="auth-submit"> Confirm Email </button>
+                                <a asp-controller="Users" asp-action="Index" asp-route-skipStartupVideo="true" class="auth-switch"> Back </a>
+                            </div>
+                        </fieldset>
+                    </form>
+                }
             </div>
         </section>
 

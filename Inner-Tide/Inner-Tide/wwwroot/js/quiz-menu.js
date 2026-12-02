@@ -38,37 +38,39 @@ if (document.body.classList.contains("quiz-menu-page")) {
     const multiCategoryMessage = document.querySelector("#multiCategoryEmpty");
     const availableQuizCount = document.querySelector("#quizAvailableCount");
     const categoryButtons = Array.from(document.querySelectorAll("[data-quiz-category]"));
-    if (!categoryViewport || !multiCategoryMessage || !availableQuizCount ||
-        !categoryButtons.some(button => button.dataset.quizCategory === "single")) {
-        throw new Error("The quiz menu requires its single-category control and quiz viewport.");
-    }
+    if (categoryButtons.length > 0) {
+        if (!categoryViewport || !multiCategoryMessage || !availableQuizCount ||
+            !categoryButtons.some(button => button.dataset.quizCategory === "single")) {
+            throw new Error("Quiz category controls require a single-category button and quiz viewport.");
+        }
 
-    categoryButtons.forEach(button => {
-        button.addEventListener("click", async () => {
-            const isMultiCategory = button.dataset.quizCategory === "multi";
-            if (categoryViewport.classList.contains("is-multi-category") === isMultiCategory ||
-                categoryViewport.classList.contains("is-switching-category")) return;
+        categoryButtons.forEach(button => {
+            button.addEventListener("click", async () => {
+                const isMultiCategory = button.dataset.quizCategory === "multi";
+                if (categoryViewport.classList.contains("is-multi-category") === isMultiCategory ||
+                    categoryViewport.classList.contains("is-switching-category")) return;
 
-            categoryButtons.forEach(categoryButton => { categoryButton.disabled = true; });
-            categoryViewport.classList.add("is-switching-category");
-            await new Promise(resolve => window.setTimeout(resolve, 180));
-            categoryViewport.classList.toggle("is-multi-category", isMultiCategory);
-            multiCategoryMessage.hidden = !isMultiCategory;
-            availableQuizCount.textContent = isMultiCategory
-                ? "0"
-                : String(document.querySelectorAll('.quiz-card[data-completed="false"]').length);
-            categoryButtons.forEach(categoryButton => {
-                const isSelected = categoryButton === button;
-                categoryButton.classList.toggle("is-selected", isSelected);
-            });
-            window.requestAnimationFrame(() => {
+                categoryButtons.forEach(categoryButton => { categoryButton.disabled = true; });
+                categoryViewport.classList.add("is-switching-category");
+                await new Promise(resolve => window.setTimeout(resolve, 180));
+                categoryViewport.classList.toggle("is-multi-category", isMultiCategory);
+                multiCategoryMessage.hidden = !isMultiCategory;
+                availableQuizCount.textContent = isMultiCategory
+                    ? "0"
+                    : String(document.querySelectorAll('.quiz-card[data-completed="false"]').length);
+                categoryButtons.forEach(categoryButton => {
+                    const isSelected = categoryButton === button;
+                    categoryButton.classList.toggle("is-selected", isSelected);
+                });
                 window.requestAnimationFrame(() => {
-                    categoryViewport.classList.remove("is-switching-category");
-                    categoryButtons.forEach(categoryButton => { categoryButton.disabled = false; });
+                    window.requestAnimationFrame(() => {
+                        categoryViewport.classList.remove("is-switching-category");
+                        categoryButtons.forEach(categoryButton => { categoryButton.disabled = false; });
+                    });
                 });
             });
         });
-    });
+    }
 
     const playerCard = document.querySelector(".quiz-menu-page .player-card");
     const profileToggle = playerCard?.querySelector(".avatar");
@@ -101,8 +103,11 @@ if (document.body.classList.contains("quiz-menu-page")) {
 
     if (sessionStorage.getItem("innerTide.quizExitTransition") === "true") {
         sessionStorage.removeItem("innerTide.quizExitTransition");
+        const quizExitId = sessionStorage.getItem("innerTide.quizExitQuizId");
+        sessionStorage.removeItem("innerTide.quizExitQuizId");
         document.documentElement.classList.add("quiz-return-pending");
-        const card = document.querySelector(".quiz-card[href]");
+        const cards = Array.from(document.querySelectorAll(".quiz-card[href]"));
+        const card = cards.find(candidate => candidate.dataset.quizId === quizExitId) ?? cards[0];
         if (card) {
             const bounds = card.getBoundingClientRect();
             const transitionCard = createQuizCardTransition(card, bounds);

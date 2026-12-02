@@ -3,12 +3,15 @@ using Inner_Tide.Data;
 using Inner_Tide.Models;
 using Inner_Tide.Services;
 using Inner_Tide.ViewModels;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Inner_Tide.Controllers {
     public class AddCoinModel() {
@@ -20,6 +23,17 @@ namespace Inner_Tide.Controllers {
         private readonly UserManager<User> userManager;
         private readonly HttpClient _httpClient;
         private readonly ILogger<UsersController> _logger;
+        private readonly LevelRewardUnlockSettings _levelRewardUnlockSettings;
+        private readonly IEmailService emailService;
+        private readonly IDistributedCache distributedCache;
+        private readonly IDataProtector registrationCodeProtector;
+        private readonly IDataProtector emailChangeCodeProtector;
+        private readonly IDataProtector passwordResetCodeProtector;
+
+        private static readonly TimeSpan RegistrationCodeLifetime = TimeSpan.FromMinutes(10);
+        private static readonly TimeSpan RegistrationCodeCooldown = TimeSpan.FromSeconds(30);
+        private const int RegistrationCodeLength = 4;
+        private const int RegistrationCodeMaxAttempts = 5;
 
         // Shared db connection obj
         ApplicationDbContext _context;
@@ -29,12 +43,22 @@ namespace Inner_Tide.Controllers {
             UserManager<User> userManager,
             ApplicationDbContext context,
             HttpClient httpClient,
-            ILogger<UsersController> logger) {
+            ILogger<UsersController> logger,
+            LevelRewardUnlockSettings levelRewardUnlockSettings,
+            IEmailService emailService,
+            IDistributedCache distributedCache,
+            IDataProtectionProvider dataProtectionProvider) {
             this.signInManager = signInManager;
             this.userManager = userManager;
             _context = context;
             _httpClient = httpClient;
             _logger = logger;
+            _levelRewardUnlockSettings = levelRewardUnlockSettings;
+            this.emailService = emailService;
+            this.distributedCache = distributedCache;
+            registrationCodeProtector = dataProtectionProvider.CreateProtector("InnerTide.RegistrationCode.v1");
+            emailChangeCodeProtector = dataProtectionProvider.CreateProtector("InnerTide.EmailChangeCode.v1");
+            passwordResetCodeProtector = dataProtectionProvider.CreateProtector("InnerTide.PasswordResetCode.v1");
         }
 
         public IActionResult Index() {
@@ -45,6 +69,7 @@ namespace Inner_Tide.Controllers {
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Register(AccountViewModel model) {
             RegisterViewModel user = model.Register;
 
@@ -53,7 +78,7 @@ namespace Inner_Tide.Controllers {
             ModelState.Remove("Login.Password");
 
             if (!ModelState.IsValid) {
-                return View("Index", model);
+                return RegistrationFailure(model);
             }
 
             var duplicateEmail = await userManager.FindByEmailAsync(user.Email);
@@ -61,54 +86,488 @@ namespace Inner_Tide.Controllers {
 
             if (duplicateEmail != null && duplicateUsername != null) {
                 ModelState.AddModelError("Register.Email", "Email and Username are Already in use");
-                return View("Index", model);
+                return RegistrationFailure(model);
             }
             if (duplicateEmail != null) {
 
                 ModelState.AddModelError("Register.Email", "Email is Already in use");
-                return View("Index", model);
+                return RegistrationFailure(model);
 
             } else if (duplicateUsername != null) {
 
                 ModelState.AddModelError("Register.UserName", "Username is Already in use");
-                return View("Index", model);
+                return RegistrationFailure(model);
             }
 
-            User newUser = new User {
+            var candidateUser = new User {
                 UserName = user.UserName,
                 Email = user.Email,
+            };
+
+            foreach (var passwordValidator in userManager.PasswordValidators) {
+                var validationResult = await passwordValidator.ValidateAsync(userManager, candidateUser, user.Password);
+                foreach (var error in validationResult.Errors) {
+                    ModelState.AddModelError("Register.Password", error.Description);
+                }
+            }
+
+            if (!ModelState.IsValid) {
+                return RegistrationFailure(model);
+            }
+
+            var emailCacheKey = GetRegistrationEmailCacheKey(user.Email);
+            var cooldownKey = GetRegistrationCooldownCacheKey(user.Email);
+            if (await distributedCache.GetStringAsync(cooldownKey, HttpContext.RequestAborted) != null) {
+                ModelState.AddModelError("Register.Email", "Please wait 30 seconds before requesting another code.");
+                return RegistrationFailure(model);
+            }
+
+            var challengeId = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            var pendingKey = GetPendingRegistrationCacheKey(challengeId);
+            var pendingRegistration = new PendingRegistration(
+                user.Email,
+                user.UserName,
+                userManager.PasswordHasher.HashPassword(candidateUser, user.Password),
+                EmailService.GenerateVerificationCode(),
+                RegistrationCodeMaxAttempts,
+                DateTimeOffset.UtcNow.Add(RegistrationCodeLifetime));
+            var cacheOptions = new DistributedCacheEntryOptions {
+                AbsoluteExpiration = pendingRegistration.ExpiresAt
+            };
+
+            await StorePendingRegistrationAsync(pendingKey, pendingRegistration, cacheOptions);
+            await distributedCache.SetStringAsync(emailCacheKey, challengeId, cacheOptions, HttpContext.RequestAborted);
+            await distributedCache.SetStringAsync(
+                cooldownKey,
+                "1",
+                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = RegistrationCodeCooldown },
+                HttpContext.RequestAborted);
+
+            try {
+                await emailService.SendVerificationEmailAsync(
+                    user.Email,
+                    pendingRegistration.Code,
+                    HttpContext.RequestAborted);
+            } catch (EmailDeliveryException exception) {
+                _logger.LogError(exception, "Could not send an account verification code.");
+                await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+                await distributedCache.RemoveAsync(emailCacheKey, HttpContext.RequestAborted);
+                await distributedCache.RemoveAsync(cooldownKey, HttpContext.RequestAborted);
+                ModelState.AddModelError(
+                    "Register.Email",
+                    $"We couldn't send a verification code. {exception.Message} Please check the email settings and try again.");
+                return RegistrationFailure(
+                    CreateAccountViewModel(user.Email, user.UserName),
+                    StatusCodes.Status502BadGateway);
+            }
+
+            if (IsAjaxRequest()) {
+                return Json(new {
+                    success = true,
+                    email = user.Email,
+                    challengeId
+                });
+            }
+
+            return ShowRegistrationCode(user.Email, user.UserName, challengeId);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResendRegistrationCode(string? challengeId) {
+            if (string.IsNullOrWhiteSpace(challengeId)
+                || challengeId.Length != 64
+                || !challengeId.All(Uri.IsHexDigit)) {
+                return StatusCode(StatusCodes.Status400BadRequest, new {
+                    success = false,
+                    message = "This verification request is invalid. Please register again."
+                });
+            }
+
+            challengeId = challengeId.ToUpperInvariant();
+            var pendingKey = GetPendingRegistrationCacheKey(challengeId);
+            var pendingRegistration = await GetPendingRegistrationAsync(pendingKey);
+            if (pendingRegistration == null || pendingRegistration.ExpiresAt <= DateTimeOffset.UtcNow) {
+                return StatusCode(StatusCodes.Status410Gone, new {
+                    success = false,
+                    message = "This verification code has expired. Please register again."
+                });
+            }
+
+            var emailCacheKey = GetRegistrationEmailCacheKey(pendingRegistration.Email);
+            var currentChallengeId = await distributedCache.GetStringAsync(emailCacheKey, HttpContext.RequestAborted);
+            if (!string.Equals(currentChallengeId, challengeId, StringComparison.Ordinal)) {
+                return StatusCode(StatusCodes.Status409Conflict, new {
+                    success = false,
+                    message = "A newer verification code was requested. Please use that email instead."
+                });
+            }
+
+            var cooldownKey = GetRegistrationCooldownCacheKey(pendingRegistration.Email);
+            if (await distributedCache.GetStringAsync(cooldownKey, HttpContext.RequestAborted) != null) {
+                return StatusCode(StatusCodes.Status429TooManyRequests, new {
+                    success = false,
+                    message = "Please wait for the resend timer before requesting another code."
+                });
+            }
+
+            await distributedCache.SetStringAsync(
+                cooldownKey,
+                "1",
+                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = RegistrationCodeCooldown },
+                HttpContext.RequestAborted);
+
+            try {
+                await emailService.SendVerificationEmailAsync(
+                    pendingRegistration.Email,
+                    pendingRegistration.Code,
+                    HttpContext.RequestAborted);
+            } catch (EmailDeliveryException exception) {
+                _logger.LogError(exception, "Could not resend an account verification code.");
+                return StatusCode(StatusCodes.Status502BadGateway, new {
+                    success = false,
+                    message = $"We couldn't resend the verification code. {exception.Message}"
+                });
+            }
+
+            return Json(new {
+                success = true,
+                message = "We sent another verification code to your email."
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> VerifyRegistrationCode(string? challengeId, string? code) {
+            if (string.IsNullOrWhiteSpace(challengeId)
+                || challengeId.Length != 64
+                || !challengeId.All(Uri.IsHexDigit)) {
+                return ShowRegistrationCode(
+                    string.Empty,
+                    string.Empty,
+                    string.Empty,
+                    "This verification request is invalid. Please register again.");
+            }
+
+            challengeId = challengeId.ToUpperInvariant();
+            var pendingKey = GetPendingRegistrationCacheKey(challengeId);
+            var pendingRegistration = await GetPendingRegistrationAsync(pendingKey);
+            if (pendingRegistration == null || pendingRegistration.ExpiresAt <= DateTimeOffset.UtcNow) {
+                return ShowRegistrationCode(
+                    string.Empty,
+                    string.Empty,
+                    challengeId,
+                    "This code has expired. Close this window and register again.");
+            }
+
+            var emailCacheKey = GetRegistrationEmailCacheKey(pendingRegistration.Email);
+            var currentChallengeId = await distributedCache.GetStringAsync(emailCacheKey, HttpContext.RequestAborted);
+            if (!string.Equals(currentChallengeId, challengeId, StringComparison.Ordinal)) {
+                await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+                return ShowRegistrationCode(
+                    pendingRegistration.Email,
+                    pendingRegistration.UserName,
+                    challengeId,
+                    "A newer code was requested. Please use the latest email.");
+            }
+
+            var hasValidFormat = code is { Length: RegistrationCodeLength } && code.All(char.IsAsciiDigit);
+            var providedCode = hasValidFormat ? code! : "0000";
+            var expectedHash = SHA256.HashData(Encoding.ASCII.GetBytes(pendingRegistration.Code));
+            var providedHash = SHA256.HashData(Encoding.ASCII.GetBytes(providedCode));
+            var codeIsValid = hasValidFormat && CryptographicOperations.FixedTimeEquals(expectedHash, providedHash);
+            if (!codeIsValid) {
+                var attemptsRemaining = pendingRegistration.AttemptsRemaining - 1;
+                if (attemptsRemaining <= 0) {
+                    await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+                    await distributedCache.RemoveAsync(emailCacheKey, HttpContext.RequestAborted);
+                    return ShowRegistrationCode(
+                        pendingRegistration.Email,
+                        pendingRegistration.UserName,
+                        challengeId,
+                        "Too many incorrect attempts. Close this window and register again.");
+                }
+
+                await StorePendingRegistrationAsync(
+                    pendingKey,
+                    pendingRegistration with { AttemptsRemaining = attemptsRemaining },
+                    new DistributedCacheEntryOptions { AbsoluteExpiration = pendingRegistration.ExpiresAt });
+                return ShowRegistrationCode(
+                    pendingRegistration.Email,
+                    pendingRegistration.UserName,
+                    challengeId,
+                    $"That code wasn't correct. You have {attemptsRemaining} attempts remaining.");
+            }
+
+            if (await userManager.FindByEmailAsync(pendingRegistration.Email) != null
+                || await userManager.FindByNameAsync(pendingRegistration.UserName) != null) {
+                await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+                await distributedCache.RemoveAsync(emailCacheKey, HttpContext.RequestAborted);
+                return ShowRegistrationCode(
+                    pendingRegistration.Email,
+                    pendingRegistration.UserName,
+                    challengeId,
+                    "That email or username is already in use. Close this window and register with different details.");
+            }
+
+            var newUser = new User {
+                UserName = pendingRegistration.UserName,
+                Email = pendingRegistration.Email,
+                EmailConfirmed = true,
                 CoinCount = 0,
                 AccountLevel = 1,
                 XPForNextLevel = 100,
                 CurrentXP = 0,
-                FirstTimeLogin = false
+                FirstTimeLogin = false,
+                ProfileAvatarColour = "#000000",
+                PasswordHash = pendingRegistration.PasswordHash
             };
-
-            var result = await userManager.CreateAsync(newUser, user.Password);
-
-            if (result.Succeeded) {
-                _context.Aquariums.Add(new Aquarium {
-                    UserId = newUser.Id,
-                    MaxFish = 10,
-                    MaxObjects = 10,
-                    CurrentFish = 0,
-                    CurrentObjects = 0,
-                    CompletionPercentage = 0
-                });
-
-                await _context.SaveChangesAsync();
-                await signInManager.SignInAsync(newUser, isPersistent: false);
-                return RedirectToAction(nameof(Welcome));
+            var createResult = await userManager.CreateAsync(newUser);
+            await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+            await distributedCache.RemoveAsync(emailCacheKey, HttpContext.RequestAborted);
+            if (!createResult.Succeeded) {
+                foreach (var error in createResult.Errors) {
+                    ModelState.AddModelError("Register.UserName", error.Description);
+                }
+                ViewData["ActiveAuthView"] = "register";
+                return View("Index", CreateAccountViewModel(pendingRegistration.Email, pendingRegistration.UserName));
             }
 
-            foreach (var error in result.Errors) {
-                ModelState.AddModelError("Register.Password", error.Description);
-            }
-
-            ViewData["ActiveAuthView"] = "register";
-            return View("Index", model);
-
+            _context.Aquariums.Add(new Aquarium {
+                UserId = newUser.Id,
+                MaxFish = 10,
+                MaxObjects = 10,
+                CurrentFish = 0,
+                CurrentObjects = 0,
+                CompletionPercentage = 0
+            });
+            await _context.SaveChangesAsync();
+            await signInManager.SignInAsync(newUser, isPersistent: false);
+            return RedirectToAction(nameof(Welcome));
         }
+
+        private IActionResult ShowRegistrationCode(
+            string email,
+            string userName,
+            string challengeId,
+            string? errorMessage = null) {
+            ModelState.Clear();
+            ViewData["ActiveAuthView"] = "register";
+            ViewData["ShowRegistrationCode"] = true;
+            ViewData["RegistrationCodeChallengeId"] = challengeId;
+            ViewData["RegistrationCodeEmail"] = email;
+            ViewData["RegistrationCodeError"] = errorMessage;
+            return View("Index", CreateAccountViewModel(email, userName));
+        }
+
+        private IActionResult RegistrationFailure(AccountViewModel model, int statusCode = StatusCodes.Status400BadRequest) {
+            ViewData["ActiveAuthView"] = "register";
+            if (IsAjaxRequest()) {
+                var errors = ModelState
+                    .Where(entry => entry.Value?.Errors.Count > 0)
+                    .ToDictionary(
+                        entry => entry.Key,
+                        entry => entry.Value!.Errors.Select(error => error.ErrorMessage).ToArray());
+                return StatusCode(statusCode, new { errors });
+            }
+
+            return View("Index", model);
+        }
+
+        private bool IsAjaxRequest() {
+            return string.Equals(
+                Request.Headers["X-Requested-With"],
+                "XMLHttpRequest",
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static AccountViewModel CreateAccountViewModel(string email = "", string userName = "") {
+            return new AccountViewModel {
+                Register = new RegisterViewModel {
+                    Email = email,
+                    UserName = userName
+                },
+                Login = new LoginViewModel()
+            };
+        }
+
+        private async System.Threading.Tasks.Task StorePendingRegistrationAsync(
+            string cacheKey,
+            PendingRegistration registration,
+            DistributedCacheEntryOptions cacheOptions) {
+            await StoreProtectedCacheItemAsync(cacheKey, registration, registrationCodeProtector, cacheOptions);
+        }
+
+        private async System.Threading.Tasks.Task<PendingRegistration?> GetPendingRegistrationAsync(string cacheKey) {
+            return await GetProtectedCacheItemAsync<PendingRegistration>(
+                cacheKey,
+                registrationCodeProtector,
+                "pending account registration");
+        }
+
+        private async System.Threading.Tasks.Task StorePendingEmailChangeAsync(
+            string cacheKey,
+            PendingEmailChange emailChange,
+            DistributedCacheEntryOptions cacheOptions) {
+            await StoreProtectedCacheItemAsync(cacheKey, emailChange, emailChangeCodeProtector, cacheOptions);
+        }
+
+        private async System.Threading.Tasks.Task<PendingEmailChange?> GetPendingEmailChangeAsync(string cacheKey) {
+            return await GetProtectedCacheItemAsync<PendingEmailChange>(
+                cacheKey,
+                emailChangeCodeProtector,
+                "pending email address change");
+        }
+
+        private async System.Threading.Tasks.Task StorePendingPasswordResetAsync(
+            string cacheKey,
+            PendingPasswordReset passwordReset,
+            DistributedCacheEntryOptions cacheOptions) {
+            await StoreProtectedCacheItemAsync(cacheKey, passwordReset, passwordResetCodeProtector, cacheOptions);
+        }
+
+        private async System.Threading.Tasks.Task<PendingPasswordReset?> GetPendingPasswordResetAsync(string cacheKey) {
+            return await GetProtectedCacheItemAsync<PendingPasswordReset>(
+                cacheKey,
+                passwordResetCodeProtector,
+                "pending password reset");
+        }
+
+        private async System.Threading.Tasks.Task StoreProtectedCacheItemAsync<T>(
+            string cacheKey,
+            T item,
+            IDataProtector protector,
+            DistributedCacheEntryOptions cacheOptions) {
+            var serialized = JsonSerializer.Serialize(item);
+            var protectedItem = protector.Protect(serialized);
+            await distributedCache.SetStringAsync(
+                cacheKey,
+                protectedItem,
+                cacheOptions,
+                HttpContext.RequestAborted);
+        }
+
+        private async System.Threading.Tasks.Task<T?> GetProtectedCacheItemAsync<T>(
+            string cacheKey,
+            IDataProtector protector,
+            string itemDescription) {
+            var protectedItem = await distributedCache.GetStringAsync(cacheKey, HttpContext.RequestAborted);
+            if (protectedItem == null) {
+                return default;
+            }
+
+            try {
+                var serialized = protector.Unprotect(protectedItem);
+                return JsonSerializer.Deserialize<T>(serialized);
+            } catch (CryptographicException exception) {
+                _logger.LogError(exception, "Could not decrypt {CacheItemDescription}.", itemDescription);
+                return default;
+            } catch (JsonException exception) {
+                _logger.LogError(exception, "Could not read {CacheItemDescription}.", itemDescription);
+                return default;
+            }
+        }
+
+        private IActionResult EmailChangeFailure(string message, int statusCode = StatusCodes.Status400BadRequest) {
+            return StatusCode(statusCode, new {
+                success = false,
+                message
+            });
+        }
+
+        private IActionResult PasswordChangeFailure(string message) {
+            return StatusCode(StatusCodes.Status400BadRequest, new {
+                success = false,
+                message
+            });
+        }
+
+        private IActionResult PasswordResetCodeView(string email, string challengeId, string statusMessage) {
+            ModelState.Clear();
+            return View("VerifyEmail", new VerifyEmailViewModel {
+                Email = email,
+                CodeSent = true,
+                ChallengeId = challengeId,
+                StatusMessage = statusMessage
+            });
+        }
+
+        private static bool IsValidChallengeId(string? challengeId) {
+            return challengeId is { Length: 64 } && challengeId.All(Uri.IsHexDigit);
+        }
+
+        private static string GetRegistrationEmailCacheKey(string email) {
+            var normalizedEmail = email.Trim().ToUpperInvariant();
+            var emailHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedEmail)));
+            return $"registration-email:{emailHash}";
+        }
+
+        private static string GetRegistrationCooldownCacheKey(string email) {
+            return $"registration-cooldown:{GetRegistrationEmailCacheKey(email)}";
+        }
+
+        private static string GetPendingRegistrationCacheKey(string challengeId) {
+            return $"registration-pending:{challengeId}";
+        }
+
+        private static string GetPendingEmailChangeCacheKey(string challengeId) {
+            return $"email-change-pending:{challengeId}";
+        }
+
+        private static string GetEmailChangeUserCacheKey(string userId) {
+            return $"email-change-current:{userId}";
+        }
+
+        private static string GetEmailChangeCooldownCacheKey(string userId) {
+            return $"email-change-cooldown:{userId}";
+        }
+
+        private static string GetPasswordResetEmailCacheKey(string email) {
+            var normalizedEmail = email.Trim().ToUpperInvariant();
+            var emailHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedEmail)));
+            return $"password-reset-email:{emailHash}";
+        }
+
+        private static string GetPasswordResetCooldownCacheKey(string emailCacheKey) {
+            return $"password-reset-cooldown:{emailCacheKey}";
+        }
+
+        private static string GetPasswordResetCurrentChallengeCacheKey(string emailCacheKey) {
+            return $"password-reset-current:{emailCacheKey}";
+        }
+
+        private static string GetPendingPasswordResetCacheKey(string challengeId) {
+            return $"password-reset-pending:{challengeId}";
+        }
+
+        private static string GetPasswordResetGrantCacheKey(string grantId) {
+            return $"password-reset-grant:{grantId}";
+        }
+
+        private sealed record PendingRegistration(
+            string Email,
+            string UserName,
+            string PasswordHash,
+            string Code,
+            int AttemptsRemaining,
+            DateTimeOffset ExpiresAt);
+
+        private sealed record PendingEmailChange(
+            string UserId,
+            string Email,
+            string Code,
+            int AttemptsRemaining,
+            DateTimeOffset ExpiresAt);
+
+        private sealed record PendingPasswordReset(
+            string UserId,
+            string EmailCacheKey,
+            string Email,
+            string Code,
+            int AttemptsRemaining,
+            DateTimeOffset ExpiresAt,
+            bool CodeVerified = false,
+            string? PasswordResetToken = null);
 
         [HttpPost]
         public async Task<IActionResult> Login(AccountViewModel model) {
@@ -167,7 +626,7 @@ namespace Inner_Tide.Controllers {
 
         }
 
-        public async Task<IActionResult> Welcome() {
+        public async Task<IActionResult> Welcome(bool setupRequired = false) {
             if (User.Identity?.IsAuthenticated != true) {
                 return RedirectToAction(nameof(Index));
             }
@@ -182,6 +641,7 @@ namespace Inner_Tide.Controllers {
             }
 
             ViewData["UserName"] = user.UserName;
+            ViewData["SetupQuizRequired"] = setupRequired;
             return View();
         }
 
@@ -205,17 +665,7 @@ namespace Inner_Tide.Controllers {
                 return RedirectToAction("Index", "Home");
             }
 
-            if (setupQuiz.Value) {
-                return RedirectToAction(nameof(SetupQuiz));
-            }
-
-            user.FirstTimeLogin = true;
-            var updateResult = await userManager.UpdateAsync(user);
-            if (!updateResult.Succeeded) {
-                return BadRequest(string.Join(" ", updateResult.Errors.Select(error => error.Description)));
-            }
-
-            return RedirectToAction("Index", "Home");
+            return RedirectToAction(nameof(SetupQuiz));
         }
 
         public async Task<IActionResult> SetupQuiz() {
@@ -298,44 +748,7 @@ namespace Inner_Tide.Controllers {
                 return RedirectToAction("Index", "Home");
             }
 
-            var questions = await _context.Questions
-                .AsNoTracking()
-                .OrderBy(question => question.DisplayOrder)
-                .ThenBy(question => question.QuestionId)
-                .Take(30)
-                .ToListAsync();
-            if (questions.Count == 0) {
-                return StatusCode(StatusCodes.Status500InternalServerError, "The setup quiz has no questions configured.");
-            }
-
-            var setupQuiz = await _context.Quizzes
-                .FirstOrDefaultAsync(quiz => quiz.QuizTitle == Quiz.SetupQuizTitle);
-            if (setupQuiz == null) {
-                setupQuiz = new Quiz {
-                    QuizTitle = Quiz.SetupQuizTitle,
-                    CoinRewards = 5
-                };
-                _context.Quizzes.Add(setupQuiz);
-                await _context.SaveChangesAsync();
-            }
-
-            await using (var transaction = await _context.Database.BeginTransactionAsync()) {
-                var previousAnswers = await _context.QuizQuestions
-                    .Where(answer => answer.UserId == user.Id && answer.QuizId == setupQuiz.QuizId)
-                    .ToListAsync();
-                _context.QuizQuestions.RemoveRange(previousAnswers);
-
-                _context.QuizQuestions.AddRange(questions.Select(question => new QuizQuestion {
-                    QuizId = setupQuiz.QuizId,
-                    UserId = user.Id,
-                    QuestionId = question.QuestionId,
-                    AnswerValue = Random.Shared.Next(1, 6)
-                }));
-                await _context.SaveChangesAsync();
-                await transaction.CommitAsync();
-            }
-
-            return await FinishSetupQuiz(completed: true);
+            return RedirectToAction(nameof(SetupQuiz));
         }
 
         [HttpPost]
@@ -496,75 +909,250 @@ namespace Inner_Tide.Controllers {
         }
 
         public IActionResult VerifyEmail() {
-            return View("VerifyEmail");
+            return View("VerifyEmail", new VerifyEmailViewModel());
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> VerifyEmail(VerifyEmailViewModel model) {
+            model.Email = string.IsNullOrWhiteSpace(model.Email) ? "" : model.Email.Trim();
             if (!ModelState.IsValid) {
-                return View("VerifyEmail");
+                return View("VerifyEmail", model);
             }
 
-            var user = await userManager.FindByEmailAsync(model.Email);
+            var email = model.Email;
+            var emailCacheKey = GetPasswordResetEmailCacheKey(email);
+            var cooldownKey = GetPasswordResetCooldownCacheKey(emailCacheKey);
+            var currentChallengeKey = GetPasswordResetCurrentChallengeCacheKey(emailCacheKey);
+            var currentChallengeId = await distributedCache.GetStringAsync(
+                currentChallengeKey,
+                HttpContext.RequestAborted);
+
+            if (await distributedCache.GetStringAsync(cooldownKey, HttpContext.RequestAborted) != null) {
+                var existingChallenge = IsValidChallengeId(currentChallengeId)
+                    ? await GetPendingPasswordResetAsync(GetPendingPasswordResetCacheKey(currentChallengeId!.ToUpperInvariant()))
+                    : null;
+                var activeChallengeId = existingChallenge is { CodeVerified: false }
+                    && existingChallenge.ExpiresAt > DateTimeOffset.UtcNow
+                    ? currentChallengeId!
+                    : Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+
+                return PasswordResetCodeView(
+                    email,
+                    activeChallengeId,
+                    "If an account exists for this email, a verification code has been sent.");
+            }
+
+            var user = await userManager.FindByEmailAsync(email);
+            var challengeId = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            var expiresAt = DateTimeOffset.UtcNow.Add(RegistrationCodeLifetime);
+            var cacheOptions = new DistributedCacheEntryOptions { AbsoluteExpiration = expiresAt };
+            await distributedCache.SetStringAsync(
+                cooldownKey,
+                "1",
+                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = RegistrationCodeCooldown },
+                HttpContext.RequestAborted);
 
             if (user == null) {
-                ModelState.AddModelError("Verify.Email", "User was not Found");
-                return View("VerifyEmail", model);
-            } else {
-                return RedirectToAction("ChangePassword", "Users", new { email = user.Email} );
-            }
-        }
-
-        public IActionResult ChangePassword(string email) {
-            if (string.IsNullOrEmpty(email)) {
-                RedirectToAction("VerifyEmail", "Users");
+                return PasswordResetCodeView(
+                    email,
+                    challengeId,
+                    "If an account exists for this email, a verification code has been sent.");
             }
 
-            return View(new ChangePasswordViewModel { Email = email });
+            var pendingPasswordReset = new PendingPasswordReset(
+                user.Id,
+                emailCacheKey,
+                user.Email ?? email,
+                EmailService.GenerateVerificationCode(),
+                RegistrationCodeMaxAttempts,
+                expiresAt);
+            var pendingKey = GetPendingPasswordResetCacheKey(challengeId);
+            await StorePendingPasswordResetAsync(pendingKey, pendingPasswordReset, cacheOptions);
+            await distributedCache.SetStringAsync(
+                currentChallengeKey,
+                challengeId,
+                cacheOptions,
+                HttpContext.RequestAborted);
+
+            try {
+                await emailService.SendVerificationEmailAsync(
+                    user.Email ?? email,
+                    pendingPasswordReset.Code,
+                    HttpContext.RequestAborted);
+            } catch (EmailDeliveryException exception) {
+                _logger.LogError(exception, "Could not send a password reset verification code.");
+                await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+                await distributedCache.RemoveAsync(currentChallengeKey, HttpContext.RequestAborted);
+                await distributedCache.RemoveAsync(cooldownKey, HttpContext.RequestAborted);
+                return View("VerifyEmail", new VerifyEmailViewModel {
+                    Email = email,
+                    StatusMessage = "We couldn't send a verification code. Please try again."
+                });
+            }
+
+            return PasswordResetCodeView(
+                email,
+                challengeId,
+                "If an account exists for this email, a verification code has been sent.");
         }
 
         [HttpPost]
-        public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model) {
-            if (!ModelState.IsValid) {
-                return View("ChangePassword");
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> VerifyEmailCode(string? challengeId, string? code) {
+            if (!IsValidChallengeId(challengeId)) {
+                return PasswordResetCodeView(
+                    "",
+                    challengeId ?? "",
+                    "This verification request is invalid or expired. Start again to request a new code.");
             }
 
-            var user = await userManager.FindByEmailAsync(model.Email);
-
-            if (user == null) {
-                ModelState.AddModelError(nameof(model.Email), "Email Not Found");
-                return View(model);
+            challengeId = challengeId!.ToUpperInvariant();
+            var pendingKey = GetPendingPasswordResetCacheKey(challengeId);
+            var pendingPasswordReset = await GetPendingPasswordResetAsync(pendingKey);
+            if (pendingPasswordReset == null || pendingPasswordReset.ExpiresAt <= DateTimeOffset.UtcNow) {
+                return PasswordResetCodeView(
+                    "",
+                    challengeId,
+                    "This verification code has expired. Start again to request a new code.");
             }
 
-            if (user != null) {
-                var token = await userManager.GeneratePasswordResetTokenAsync(user);
+            var currentChallengeId = await distributedCache.GetStringAsync(
+                GetPasswordResetCurrentChallengeCacheKey(pendingPasswordReset.EmailCacheKey),
+                HttpContext.RequestAborted);
+            if (!string.Equals(currentChallengeId, challengeId, StringComparison.Ordinal)) {
+                return PasswordResetCodeView(
+                    "",
+                    challengeId,
+                    "A newer verification code was requested. Start again to continue.");
+            }
 
-                var result = await userManager.ResetPasswordAsync(
-                    user,
-                    token,
-                    model.NewPassword
-                );
+            if (pendingPasswordReset.CodeVerified) {
+                return PasswordResetCodeView(
+                    pendingPasswordReset.Email,
+                    challengeId,
+                    "This verification code has already been used. Start again to request a new code.");
+            }
 
-                if (!result.Succeeded) {
-                    foreach (var error in result.Errors) {
-                        ModelState.AddModelError(
-                            nameof(model.NewPassword),
-                            error.Description
-                        );
-                    }
-
-                    return View(model);
+            var hasValidFormat = code is { Length: RegistrationCodeLength } && code.All(char.IsAsciiDigit);
+            var providedCode = hasValidFormat ? code! : "0000";
+            var expectedHash = SHA256.HashData(Encoding.ASCII.GetBytes(pendingPasswordReset.Code));
+            var providedHash = SHA256.HashData(Encoding.ASCII.GetBytes(providedCode));
+            var codeIsValid = hasValidFormat && CryptographicOperations.FixedTimeEquals(expectedHash, providedHash);
+            if (!codeIsValid) {
+                var attemptsRemaining = pendingPasswordReset.AttemptsRemaining - 1;
+                if (attemptsRemaining <= 0) {
+                    await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+                    await distributedCache.RemoveAsync(
+                        GetPasswordResetCurrentChallengeCacheKey(pendingPasswordReset.EmailCacheKey),
+                        HttpContext.RequestAborted);
+                    return PasswordResetCodeView(
+                        pendingPasswordReset.Email,
+                        challengeId,
+                        "Too many incorrect attempts. Start again to request a new code.");
                 }
 
-                return RedirectToAction("Index");
-
-            } else {
-                ModelState.AddModelError("ChangePassword.ConfirmNewPassword", "Email Not Found");
-                return View(model);
+                await StorePendingPasswordResetAsync(
+                    pendingKey,
+                    pendingPasswordReset with { AttemptsRemaining = attemptsRemaining },
+                    new DistributedCacheEntryOptions { AbsoluteExpiration = pendingPasswordReset.ExpiresAt });
+                return PasswordResetCodeView(
+                    pendingPasswordReset.Email,
+                    challengeId,
+                    $"That code wasn't correct. You have {attemptsRemaining} attempts remaining.");
             }
+
+            var user = await userManager.FindByIdAsync(pendingPasswordReset.UserId);
+            if (user == null
+                || !string.Equals(
+                    GetPasswordResetEmailCacheKey(user.Email ?? ""),
+                    pendingPasswordReset.EmailCacheKey,
+                    StringComparison.Ordinal)) {
+                await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+                return PasswordResetCodeView(
+                    pendingPasswordReset.Email,
+                    challengeId,
+                    "This verification request is invalid or expired. Start again to request a new code.");
+            }
+
+            var resetToken = await userManager.GeneratePasswordResetTokenAsync(user);
+            var resetGrantId = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            await StorePendingPasswordResetAsync(
+                GetPasswordResetGrantCacheKey(resetGrantId),
+                pendingPasswordReset with {
+                    Code = "",
+                    CodeVerified = true,
+                    PasswordResetToken = resetToken
+                },
+                new DistributedCacheEntryOptions { AbsoluteExpiration = pendingPasswordReset.ExpiresAt });
+            await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+            await distributedCache.RemoveAsync(
+                GetPasswordResetCurrentChallengeCacheKey(pendingPasswordReset.EmailCacheKey),
+                HttpContext.RequestAborted);
+            return View("ChangePassword", new ChangePasswordViewModel {
+                ResetChallengeId = resetGrantId
+            });
+        }
+
+        [HttpGet]
+        public IActionResult ChangePassword() {
+            return RedirectToAction(nameof(VerifyEmail));
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model) {
+            if (!IsValidChallengeId(model.ResetChallengeId)) {
+                return RedirectToAction(nameof(VerifyEmail));
+            }
+
+            model.ResetChallengeId = model.ResetChallengeId.ToUpperInvariant();
+            var pendingKey = GetPasswordResetGrantCacheKey(model.ResetChallengeId);
+            var pendingPasswordReset = await GetPendingPasswordResetAsync(pendingKey);
+            if (pendingPasswordReset == null
+                || pendingPasswordReset.ExpiresAt <= DateTimeOffset.UtcNow
+                || !pendingPasswordReset.CodeVerified
+                || string.IsNullOrEmpty(pendingPasswordReset.PasswordResetToken)) {
+                return RedirectToAction(nameof(VerifyEmail));
+            }
+
+            if (!ModelState.IsValid) {
+                return View(model);
+            }
+
+            var user = await userManager.FindByIdAsync(pendingPasswordReset.UserId);
+            if (user == null
+                || !string.Equals(
+                    GetPasswordResetEmailCacheKey(user.Email ?? ""),
+                    pendingPasswordReset.EmailCacheKey,
+                    StringComparison.Ordinal)) {
+                return RedirectToAction(nameof(VerifyEmail));
+            }
+
+            var result = await userManager.ResetPasswordAsync(
+                user,
+                pendingPasswordReset.PasswordResetToken,
+                model.NewPassword);
+            if (!result.Succeeded) {
+                foreach (var error in result.Errors) {
+                    ModelState.AddModelError(nameof(model.NewPassword), error.Description);
+                }
+                return View(model);
+            }
+
+            await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+            await distributedCache.RemoveAsync(
+                GetPasswordResetCurrentChallengeCacheKey(pendingPasswordReset.EmailCacheKey),
+                HttpContext.RequestAborted);
+            await distributedCache.RemoveAsync(
+                GetPasswordResetCooldownCacheKey(pendingPasswordReset.EmailCacheKey),
+                HttpContext.RequestAborted);
+            TempData["PasswordResetMessage"] = "Your password has been reset. You can now sign in.";
+            return RedirectToAction(nameof(Index), new { skipStartupVideo = true });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateAccountSettings(AccountSettingsViewModel model) {
             var user = await userManager.GetUserAsync(User);
             if (user == null) {
@@ -579,11 +1167,15 @@ namespace Inner_Tide.Controllers {
                     .SelectMany(value => value.Errors)
                     .Select(error => error.ErrorMessage)));
             }
-            var changesUserName = model.NewUserName != null && model.NewUserName != user.UserName;
-            var changesEmail = model.NewEmail != null && model.NewEmail != user.Email;
 
-            if (!changesUserName && !changesEmail) {
-                return AccountSettingsFailure("Enter at least one new account value.");
+            if (model.NewEmail != null) {
+                return AccountSettingsFailure("Email address changes must be verified with a code.");
+            }
+
+            var changesUserName = model.NewUserName != null && model.NewUserName != user.UserName;
+
+            if (!changesUserName) {
+                return AccountSettingsFailure("Enter a new username.");
             }
 
             if (!await userManager.CheckPasswordAsync(user, model.CurrentPassword)) {
@@ -597,33 +1189,247 @@ namespace Inner_Tide.Controllers {
                 }
             }
 
-            if (changesEmail) {
-                var existingUser = await userManager.FindByEmailAsync(model.NewEmail!);
-                if (existingUser != null && existingUser.Id != user.Id) {
-                    return AccountSettingsFailure("That email address is already in use.");
-                }
-            }
-
-            if (changesUserName || changesEmail) {
-                if (changesUserName) {
-                    user.UserName = model.NewUserName;
-                }
-
-                if (changesEmail) {
-                    user.Email = model.NewEmail;
-                    user.EmailConfirmed = false;
-                }
-
-                var updateResult = await userManager.UpdateAsync(user);
-                if (!updateResult.Succeeded) {
-                    return AccountSettingsFailure(string.Join(" ", updateResult.Errors.Select(error => error.Description)));
-                }
+            user.UserName = model.NewUserName;
+            var updateResult = await userManager.UpdateAsync(user);
+            if (!updateResult.Succeeded) {
+                return AccountSettingsFailure(string.Join(" ", updateResult.Errors.Select(error => error.Description)));
             }
 
             await signInManager.RefreshSignInAsync(user);
             TempData["AccountSettingsMessage"] = "Your account settings were updated.";
             TempData["AccountSettingsMessageType"] = "success";
             return RedirectToAction("Index", "Home");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateAccountPassword(AccountPasswordChangeViewModel model) {
+            var user = await userManager.GetUserAsync(User);
+            if (user == null) {
+                return Unauthorized();
+            }
+
+            if (!ModelState.IsValid) {
+                return PasswordChangeFailure(string.Join(" ", ModelState.Values
+                    .SelectMany(value => value.Errors)
+                    .Select(error => error.ErrorMessage)));
+            }
+
+            var changeResult = await userManager.ChangePasswordAsync(
+                user,
+                model.CurrentPassword,
+                model.NewPassword);
+            if (!changeResult.Succeeded) {
+                return PasswordChangeFailure(string.Join(" ", changeResult.Errors.Select(error => error.Description)));
+            }
+
+            await signInManager.RefreshSignInAsync(user);
+            return Json(new {
+                success = true,
+                message = "Your password has been updated."
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RequestEmailChangeCode(AccountSettingsViewModel model) {
+            var user = await userManager.GetUserAsync(User);
+            if (user == null) {
+                return Unauthorized();
+            }
+
+            model.NewEmail = string.IsNullOrWhiteSpace(model.NewEmail) ? null : model.NewEmail.Trim();
+            if (!ModelState.IsValid || string.IsNullOrEmpty(model.NewEmail)) {
+                var validationMessage = string.Join(" ", ModelState.Values
+                    .SelectMany(value => value.Errors)
+                    .Select(error => error.ErrorMessage));
+                return EmailChangeFailure(
+                    string.IsNullOrWhiteSpace(validationMessage) ? "Enter a valid new email address." : validationMessage);
+            }
+
+            if (!await userManager.CheckPasswordAsync(user, model.CurrentPassword)) {
+                return EmailChangeFailure("Your password is incorrect.");
+            }
+
+            if (string.Equals(model.NewEmail, user.Email, StringComparison.OrdinalIgnoreCase)) {
+                return EmailChangeFailure("That is already your current email address.");
+            }
+
+            if (await userManager.FindByEmailAsync(model.NewEmail) != null) {
+                return EmailChangeFailure("That email address is already in use.");
+            }
+
+            var cooldownKey = GetEmailChangeCooldownCacheKey(user.Id);
+            if (await distributedCache.GetStringAsync(cooldownKey, HttpContext.RequestAborted) != null) {
+                return EmailChangeFailure("Please wait 30 seconds before requesting another code.", StatusCodes.Status429TooManyRequests);
+            }
+
+            var challengeId = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            var pendingEmailChange = new PendingEmailChange(
+                user.Id,
+                model.NewEmail,
+                EmailService.GenerateVerificationCode(),
+                RegistrationCodeMaxAttempts,
+                DateTimeOffset.UtcNow.Add(RegistrationCodeLifetime));
+            var cacheOptions = new DistributedCacheEntryOptions {
+                AbsoluteExpiration = pendingEmailChange.ExpiresAt
+            };
+            var pendingKey = GetPendingEmailChangeCacheKey(challengeId);
+            var userChallengeKey = GetEmailChangeUserCacheKey(user.Id);
+            await StorePendingEmailChangeAsync(pendingKey, pendingEmailChange, cacheOptions);
+            await distributedCache.SetStringAsync(userChallengeKey, challengeId, cacheOptions, HttpContext.RequestAborted);
+            await distributedCache.SetStringAsync(
+                cooldownKey,
+                "1",
+                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = RegistrationCodeCooldown },
+                HttpContext.RequestAborted);
+
+            try {
+                await emailService.SendVerificationEmailAsync(
+                    pendingEmailChange.Email,
+                    pendingEmailChange.Code,
+                    HttpContext.RequestAborted);
+            } catch (EmailDeliveryException exception) {
+                _logger.LogError(exception, "Could not send an email address verification code.");
+                await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+                await distributedCache.RemoveAsync(userChallengeKey, HttpContext.RequestAborted);
+                await distributedCache.RemoveAsync(cooldownKey, HttpContext.RequestAborted);
+                return EmailChangeFailure(
+                    $"We couldn't send a verification code. {exception.Message}",
+                    StatusCodes.Status502BadGateway);
+            }
+
+            return Json(new {
+                success = true,
+                email = pendingEmailChange.Email,
+                challengeId
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResendEmailChangeCode(string? challengeId) {
+            var user = await userManager.GetUserAsync(User);
+            if (user == null) {
+                return Unauthorized();
+            }
+
+            if (!IsValidChallengeId(challengeId)) {
+                return EmailChangeFailure("This verification request is invalid. Please try changing your email again.", StatusCodes.Status400BadRequest);
+            }
+
+            challengeId = challengeId!.ToUpperInvariant();
+            var pendingKey = GetPendingEmailChangeCacheKey(challengeId);
+            var pendingEmailChange = await GetPendingEmailChangeAsync(pendingKey);
+            if (pendingEmailChange == null || pendingEmailChange.ExpiresAt <= DateTimeOffset.UtcNow) {
+                return EmailChangeFailure("This verification code has expired. Please request a new code.", StatusCodes.Status410Gone);
+            }
+
+            var userChallengeKey = GetEmailChangeUserCacheKey(user.Id);
+            var currentChallengeId = await distributedCache.GetStringAsync(userChallengeKey, HttpContext.RequestAborted);
+            if (pendingEmailChange.UserId != user.Id
+                || !string.Equals(currentChallengeId, challengeId, StringComparison.Ordinal)) {
+                return EmailChangeFailure("A newer code was requested. Please use that email instead.", StatusCodes.Status409Conflict);
+            }
+
+            var cooldownKey = GetEmailChangeCooldownCacheKey(user.Id);
+            if (await distributedCache.GetStringAsync(cooldownKey, HttpContext.RequestAborted) != null) {
+                return EmailChangeFailure("Please wait for the resend timer before requesting another code.", StatusCodes.Status429TooManyRequests);
+            }
+
+            await distributedCache.SetStringAsync(
+                cooldownKey,
+                "1",
+                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = RegistrationCodeCooldown },
+                HttpContext.RequestAborted);
+
+            try {
+                await emailService.SendVerificationEmailAsync(
+                    pendingEmailChange.Email,
+                    pendingEmailChange.Code,
+                    HttpContext.RequestAborted);
+            } catch (EmailDeliveryException exception) {
+                _logger.LogError(exception, "Could not resend an email address verification code.");
+                await distributedCache.RemoveAsync(cooldownKey, HttpContext.RequestAborted);
+                return EmailChangeFailure(
+                    $"We couldn't resend the verification code. {exception.Message}",
+                    StatusCodes.Status502BadGateway);
+            }
+
+            return Json(new {
+                success = true,
+                message = "We sent another verification code to your new email address."
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> VerifyEmailChangeCode(string? challengeId, string? code) {
+            var user = await userManager.GetUserAsync(User);
+            if (user == null) {
+                return Unauthorized();
+            }
+
+            if (!IsValidChallengeId(challengeId)) {
+                return EmailChangeFailure("This verification request is invalid. Please try changing your email again.", StatusCodes.Status400BadRequest);
+            }
+
+            challengeId = challengeId!.ToUpperInvariant();
+            var pendingKey = GetPendingEmailChangeCacheKey(challengeId);
+            var pendingEmailChange = await GetPendingEmailChangeAsync(pendingKey);
+            if (pendingEmailChange == null || pendingEmailChange.ExpiresAt <= DateTimeOffset.UtcNow) {
+                return EmailChangeFailure("This verification code has expired. Request a new code to continue.", StatusCodes.Status410Gone);
+            }
+
+            var userChallengeKey = GetEmailChangeUserCacheKey(user.Id);
+            var currentChallengeId = await distributedCache.GetStringAsync(userChallengeKey, HttpContext.RequestAborted);
+            if (pendingEmailChange.UserId != user.Id
+                || !string.Equals(currentChallengeId, challengeId, StringComparison.Ordinal)) {
+                return EmailChangeFailure("A newer code was requested. Please use that email instead.", StatusCodes.Status409Conflict);
+            }
+
+            var hasValidFormat = code is { Length: RegistrationCodeLength } && code.All(char.IsAsciiDigit);
+            var providedCode = hasValidFormat ? code! : "0000";
+            var expectedHash = SHA256.HashData(Encoding.ASCII.GetBytes(pendingEmailChange.Code));
+            var providedHash = SHA256.HashData(Encoding.ASCII.GetBytes(providedCode));
+            var codeIsValid = hasValidFormat && CryptographicOperations.FixedTimeEquals(expectedHash, providedHash);
+            if (!codeIsValid) {
+                var attemptsRemaining = pendingEmailChange.AttemptsRemaining - 1;
+                if (attemptsRemaining <= 0) {
+                    await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+                    await distributedCache.RemoveAsync(userChallengeKey, HttpContext.RequestAborted);
+                    return EmailChangeFailure("Too many incorrect attempts. Request a new code to continue.", StatusCodes.Status429TooManyRequests);
+                }
+
+                await StorePendingEmailChangeAsync(
+                    pendingKey,
+                    pendingEmailChange with { AttemptsRemaining = attemptsRemaining },
+                    new DistributedCacheEntryOptions { AbsoluteExpiration = pendingEmailChange.ExpiresAt });
+                return EmailChangeFailure($"That code wasn't correct. You have {attemptsRemaining} attempts remaining.");
+            }
+
+            var existingUser = await userManager.FindByEmailAsync(pendingEmailChange.Email);
+            if (existingUser != null && existingUser.Id != user.Id) {
+                await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+                await distributedCache.RemoveAsync(userChallengeKey, HttpContext.RequestAborted);
+                return EmailChangeFailure("That email address is already in use.", StatusCodes.Status409Conflict);
+            }
+
+            user.Email = pendingEmailChange.Email;
+            user.EmailConfirmed = true;
+            var updateResult = await userManager.UpdateAsync(user);
+            if (!updateResult.Succeeded) {
+                return EmailChangeFailure(string.Join(" ", updateResult.Errors.Select(error => error.Description)), StatusCodes.Status409Conflict);
+            }
+
+            await signInManager.RefreshSignInAsync(user);
+            await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
+            await distributedCache.RemoveAsync(userChallengeKey, HttpContext.RequestAborted);
+            return Json(new {
+                success = true,
+                email = user.Email,
+                message = "Your email address has been verified and updated."
+            });
         }
 
         [HttpGet]
@@ -646,34 +1452,55 @@ namespace Inner_Tide.Controllers {
                 .Distinct()
                 .ToListAsync();
 
-            if (ownedFishIds.Count == 0 && ownedItemIds.Count == 0) {
-                return Json(Array.Empty<object>());
-            }
-
             try {
                 var options = new List<ProfileAvatarOptionViewModel>();
-                if (ownedFishIds.Count > 0) {
+                var unlockAllRewards = _levelRewardUnlockSettings.UnlockAllRewards;
+                var hasLevelLockedFish = !unlockAllRewards && LevelRewardCatalog.GetAllRewards()
+                    .Any(reward => reward.FishSpecies != null && user.AccountLevel < reward.Level);
+                if (ownedFishIds.Count > 0 || hasLevelLockedFish) {
                     var fishCatalog = await GetCatalogListAsync<Fish>("fish");
-                    options.AddRange(fishCatalog
-                        .Where(fish => ownedFishIds.Contains(fish.FishId))
-                        .Select(fish => new ProfileAvatarOptionViewModel {
+                    foreach (var fish in fishCatalog) {
+                        var isOwned = ownedFishIds.Contains(fish.FishId);
+                        var requiredLevel = LevelRewardCatalog.GetRequiredLevelForFish(fish.Species);
+                        var isLocked = !isOwned
+                            && !unlockAllRewards
+                            && requiredLevel.HasValue
+                            && user.AccountLevel < requiredLevel.Value;
+                        if (!isOwned && !isLocked) {
+                            continue;
+                        }
+
+                        options.Add(new ProfileAvatarOptionViewModel {
                             Type = "fish",
                             ItemId = fish.FishId,
                             Name = fish.Species,
-                            Sprite = fish.Sprite
-                        }));
+                            Sprite = fish.Sprite,
+                            IsLocked = isLocked,
+                            RequiredLevel = requiredLevel
+                        });
+                    }
                 }
 
-                if (ownedItemIds.Count > 0) {
+                var objectStoreLocked = !unlockAllRewards
+                    && user.AccountLevel < LevelRewardCatalog.ObjectStoreUnlockLevel;
+                if (ownedItemIds.Count > 0 || objectStoreLocked) {
                     var itemCatalog = await GetCatalogListAsync<Item>("item");
-                    options.AddRange(itemCatalog
-                        .Where(item => ownedItemIds.Contains(item.ItemId))
-                        .Select(item => new ProfileAvatarOptionViewModel {
+                    foreach (var item in itemCatalog) {
+                        var isOwned = ownedItemIds.Contains(item.ItemId);
+                        var isLocked = !isOwned && objectStoreLocked;
+                        if (!isOwned && !isLocked) {
+                            continue;
+                        }
+
+                        options.Add(new ProfileAvatarOptionViewModel {
                             Type = "object",
                             ItemId = item.ItemId,
                             Name = item.Name,
-                            Sprite = item.Sprite
-                        }));
+                            Sprite = item.Sprite,
+                            IsLocked = isLocked,
+                            RequiredLevel = isLocked ? LevelRewardCatalog.ObjectStoreUnlockLevel : null
+                        });
+                    }
                 }
 
                 return Json(options.OrderBy(option => option.Name, StringComparer.OrdinalIgnoreCase));
@@ -694,11 +1521,11 @@ namespace Inner_Tide.Controllers {
             var itemType = model.ItemType?.Trim().ToLowerInvariant();
             var itemId = model.ItemId?.Trim();
             if (string.IsNullOrEmpty(itemType) && string.IsNullOrEmpty(itemId)) {
-                user.ProfileAvatarType = null;
-                user.ProfileAvatarItemId = null;
-                user.ProfileAvatarSprite = null;
-                user.ProfileAvatarName = null;
-                user.ProfileAvatarColour = null;
+                user.ProfileAvatarType = string.Empty;
+                user.ProfileAvatarItemId = string.Empty;
+                user.ProfileAvatarSprite = string.Empty;
+                user.ProfileAvatarName = string.Empty;
+                user.ProfileAvatarColour = "#000000";
                 return await SaveProfileAvatarAsync(user);
             }
 
@@ -755,16 +1582,22 @@ namespace Inner_Tide.Controllers {
                 return Conflict(string.Join(" ", updateResult.Errors.Select(error => error.Description)));
             }
 
-            var sprite = user.ProfileAvatarSprite ?? Url.Content("~/img/placeholder.webp");
+            var sprite = string.IsNullOrWhiteSpace(user.ProfileAvatarSprite)
+                ? Url.Content("~/img/placeholder.webp")
+                : user.ProfileAvatarSprite;
             var color = user.ProfileAvatarColour;
             return Json(new {
                 success = true,
                 type = user.ProfileAvatarType,
                 itemId = user.ProfileAvatarItemId,
                 sprite,
-                name = user.ProfileAvatarName ?? "Default profile image",
+                name = string.IsNullOrWhiteSpace(user.ProfileAvatarName)
+                    ? "Default profile image"
+                    : user.ProfileAvatarName,
                 color,
-                darkenedColor = color == null ? null : ProfileAvatarColours.Darken(color)
+                darkenedColor = ProfileAvatarColours.IsValidHexColor(color)
+                    ? ProfileAvatarColours.Darken(color)
+                    : null
             });
         }
 
@@ -981,11 +1814,11 @@ namespace Inner_Tide.Controllers {
             user.DailyTaskRegenerationCount = 0;
             user.WeeklyTaskRegenerationCount = 0;
             user.MonthlyTaskRegenerationCount = 0;
-            user.ProfileAvatarType = null;
-            user.ProfileAvatarItemId = null;
-            user.ProfileAvatarSprite = null;
-            user.ProfileAvatarName = null;
-            user.ProfileAvatarColour = null;
+            user.ProfileAvatarType = string.Empty;
+            user.ProfileAvatarItemId = string.Empty;
+            user.ProfileAvatarSprite = string.Empty;
+            user.ProfileAvatarName = string.Empty;
+            user.ProfileAvatarColour = "#000000";
             user.DailyLastFreeTaskRefreshAt = null;
             user.WeeklyLastFreeTaskRefreshAt = null;
             user.MonthlyLastFreeTaskRefreshAt = null;

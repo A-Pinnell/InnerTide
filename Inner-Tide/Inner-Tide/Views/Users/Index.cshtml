@@ -6,9 +6,13 @@
     ViewData["PageScripts"] = new[] { "users-menu.js" };
     var loginViewActive = ViewData["ActiveAuthView"] as string == "login";
     var hasAuthErrors = !ViewData.ModelState.IsValid;
+    var showRegistrationCode = ViewData["ShowRegistrationCode"] is true;
+    var registrationCodeEmail = ViewData["RegistrationCodeEmail"] as string ?? "";
+    var registrationCodeChallengeId = ViewData["RegistrationCodeChallengeId"] as string ?? "";
+    var registrationCodeError = ViewData["RegistrationCodeError"] as string;
 }
 
-<body class="users-page @(hasAuthErrors ? "auth-error-page" : "")">
+<body class="users-page @((hasAuthErrors || showRegistrationCode) ? "auth-error-page" : "")">
     <main class="users-shell">
         <section class="users-promo">
             <img src="../img/login_promo.png">
@@ -93,6 +97,44 @@
             <img src="../img/help_icon.png" alt="">
         </button>
     </main>
+
+    <dialog id="registrationCodeDialog"
+            class="registration-code-dialog"
+            data-resend-cooldown-seconds="30"
+            data-open-on-load="@(showRegistrationCode ? "true" : "false")">
+        <button class="registration-code-close" type="button" data-close-registration-code aria-label="Close verification dialog">
+            <img src="../img/close_icon.png" alt="">
+        </button>
+        <div class="registration-code-content">
+            <h1>Check your inbox</h1>
+            <p class="registration-code-message">
+                We sent a 4-digit code to <strong>@registrationCodeEmail</strong>. Enter it below to finish creating your account.
+            </p>
+            @if (!string.IsNullOrWhiteSpace(registrationCodeError)) {
+                <p class="registration-code-error">@registrationCodeError</p>
+            }
+            <form asp-controller="Users" asp-action="VerifyRegistrationCode" method="post" class="registration-code-form">
+                <input type="hidden" name="challengeId" value="@registrationCodeChallengeId">
+                <label for="registrationCode">Verification code</label>
+                <input id="registrationCode"
+                       name="code"
+                       type="text"
+                       inputmode="numeric"
+                       autocomplete="one-time-code"
+                       maxlength="4"
+                       pattern="[0-9]{4}"
+                       placeholder="0000"
+                       required
+                       autofocus>
+                <button class="registration-code-submit" type="submit">Verify email</button>
+            </form>
+            <form asp-controller="Users" asp-action="ResendRegistrationCode" method="post" class="registration-code-resend-form">
+                <input type="hidden" name="challengeId" value="@registrationCodeChallengeId">
+                <button class="registration-code-resend" type="submit" data-resend-code disabled>Resend code in 30s</button>
+                <p class="registration-code-resend-status" data-resend-status role="status" aria-live="polite"></p>
+            </form>
+        </div>
+    </dialog>
 
     <div class="startup-video" id="startup-video">
         <video id="startup-video-player" autoplay muted playsinline preload="auto"></video>

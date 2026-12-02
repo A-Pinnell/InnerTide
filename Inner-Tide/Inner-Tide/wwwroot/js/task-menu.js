@@ -2,6 +2,10 @@ const levelUpSound = registerAudioPlayer(
     new Audio(new URL("/sfx/levelup.mp3", document.baseURI).pathname),
     "sfx"
 );
+const creditsHorseSound = registerAudioPlayer(
+    new Audio(new URL("/sfx/horse.mp3", document.baseURI).pathname),
+    "sfx"
+);
 const taskMenuMusicPlayer = registerAudioPlayer(
     document.querySelector("#task-menu-music"),
     "music"
@@ -63,6 +67,14 @@ function playAquariumListMusic() {
             return;
         }
         console.error("Unable to play aquarium list music.", error);
+    });
+}
+
+function playCreditsHorseSound() {
+    creditsHorseSound.pause();
+    creditsHorseSound.currentTime = 0;
+    creditsHorseSound.play().catch(error => {
+        console.error("Unable to play the credits horse sound.", error);
     });
 }
 
@@ -575,7 +587,11 @@ if (gameShell) {
         window.clearTimeout(optionsTransitionTimeout);
         const previousPanel = activeInfoPanel;
         if (previousPanel !== panel) {
-            playAquariumMenuSound(Boolean(panel));
+            if (panel === "credits") {
+                playCreditsHorseSound();
+            } else {
+                playAquariumMenuSound(Boolean(panel));
+            }
         }
         activeInfoPanel = panel;
 
@@ -1629,6 +1645,25 @@ if (document.body.classList.contains("task-menu-page") && ["aquarium", "quiz"].i
 }
 
 const taskQuizLink = document.querySelector(".task-quiz-link");
+const signOutButton = document.querySelector("#signOutButton");
+const signOutDialog = document.querySelector("#signOutDialog");
+const cancelSignOutButton = document.querySelector("#cancelSignOutButton");
+
+if (signOutButton && signOutDialog && cancelSignOutButton) {
+    signOutButton.addEventListener("click", () => signOutDialog.showModal());
+    cancelSignOutButton.addEventListener("click", () => signOutDialog.close());
+    signOutDialog.addEventListener("click", event => {
+        if (event.target === signOutDialog) signOutDialog.close();
+    });
+    signOutDialog.addEventListener("close", () => signOutButton.focus({ preventScroll: true }));
+}
+
+window.startTaskMenuExitTransition = function (destination) {
+    document.documentElement.classList.add("task-quiz-transition-exiting");
+    document.body.classList.add("task-quiz-transition-exiting");
+    window.setTimeout(() => window.location.assign(destination.href), 1500);
+};
+
 taskQuizLink?.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 ||
         event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -1637,10 +1672,7 @@ taskQuizLink?.addEventListener("click", event => {
     const destination = new URL(taskQuizLink.href);
     destination.searchParams.set("from", "task");
     sessionStorage.setItem("innerTide.taskToQuizTransition", "true");
-    document.documentElement.classList.add("task-quiz-transition-exiting");
-    document.body.classList.add("task-quiz-transition-exiting");
-
-    window.setTimeout(() => window.location.assign(destination.href), 1500);
+    window.startTaskMenuExitTransition(destination);
 });
 
 let closeActiveAquariumMenu = null;

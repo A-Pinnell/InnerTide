@@ -1,3 +1,5 @@
+const soundPathPrefix = new URL("/sfx/", document.baseURI).pathname;
+
 let taskData = {
     daily: [],
     monthly: [],
@@ -489,124 +491,7 @@ const bedIcon = '<svg viewBox="0 0 64 48"><path d="M5 8h8v17h46v17h-6v-6H11v6H5V
 const taskList = document.querySelector("#task-list");
 const taskScroll = document.querySelector("#task-scroll");
 const taskLoadingIndicator = document.querySelector("#taskLoadingIndicator");
-const taskScrollScrollbar = document.querySelector("#taskScrollScrollbar");
 const optionsPanel = document.querySelector("#optionsPanel");
-const optionsPanelScrollbar = document.querySelector("#optionsPanelScrollbar");
-const taskScrollPanel = document.querySelector(".task-panel");
-
-function setupCustomScrollbar(scrollElement, scrollbar, shapeElement, contentElement, observeDetails = false) {
-    const hitArea = scrollbar?.querySelector(".task-scrollbar-hit-area");
-    const track = scrollbar?.querySelector(".task-scrollbar-track");
-    const thumb = scrollbar?.querySelector(".task-scrollbar-thumb");
-    if (!(scrollElement instanceof HTMLElement)
-        || !(scrollbar instanceof SVGSVGElement)
-        || !(shapeElement instanceof HTMLElement)
-        || !(contentElement instanceof HTMLElement)
-        || !(hitArea instanceof SVGPathElement)
-        || !(track instanceof SVGPathElement)
-        || !(thumb instanceof SVGPathElement)) {
-        return;
-    }
-
-    function updateScrollbar() {
-        const maxScroll = Math.max(0, scrollElement.scrollHeight - scrollElement.clientHeight);
-        const scrollRatio = maxScroll > 0
-            ? Math.max(0, Math.min(1, scrollElement.scrollTop / maxScroll))
-            : 0;
-        const trackLength = track.getTotalLength();
-        if (trackLength <= 0) return;
-
-        scrollbar.classList.toggle("has-overflow", maxScroll > 0);
-        scrollbar.style.visibility = maxScroll > 0 ? "visible" : "hidden";
-        if (maxScroll <= 0) return;
-
-        const thumbLength = Math.min(
-            trackLength,
-            Math.max(trackLength * 0.06, (scrollElement.clientHeight / scrollElement.scrollHeight) * trackLength * 0.7)
-        );
-        const thumbStart = scrollRatio * (trackLength - thumbLength);
-        const sampleCount = Math.max(2, Math.ceil(thumbLength / 1.5));
-        const points = [];
-        for (let index = 0; index <= sampleCount; index++) {
-            const point = track.getPointAtLength(thumbStart + (thumbLength * index) / sampleCount);
-            points.push(`${index === 0 ? "M" : "L"} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`);
-        }
-        thumb.setAttribute("d", points.join(" "));
-    }
-
-    function updateScrollbarShape() {
-        const height = scrollbar.clientHeight;
-        if (height <= 0) return;
-
-        const cornerRadius = Number.parseFloat(getComputedStyle(shapeElement).borderTopRightRadius);
-        const cornerPercent = Math.min(50, Math.max(0, (cornerRadius / height) * 100));
-        const cornerEnd = Number(cornerPercent.toFixed(2));
-        const cornerStart = Number((100 - cornerPercent).toFixed(2));
-        const cornerControl = Number((cornerPercent * 0.5523).toFixed(2));
-        const path = `M 0 0 C 55 0 100 ${cornerControl} 100 ${cornerEnd} L 100 ${cornerStart} C 100 ${100 - cornerControl} 55 100 0 100`;
-        hitArea.setAttribute("d", path);
-        track.setAttribute("d", path);
-        thumb.setAttribute("d", path);
-    }
-
-    let dragStartY = 0;
-    let dragStartScrollTop = 0;
-
-    scrollElement.addEventListener("scroll", updateScrollbar, { passive: true });
-    window.addEventListener("resize", () => {
-        updateScrollbarShape();
-        updateScrollbar();
-    });
-    scrollbar.addEventListener("pointerdown", event => {
-        if (event.button !== 0) return;
-
-        const maxScroll = Math.max(0, scrollElement.scrollHeight - scrollElement.clientHeight);
-        const bounds = scrollbar.getBoundingClientRect();
-        if (maxScroll <= 0 || bounds.height <= 0) return;
-
-        event.preventDefault();
-        if (event.target !== thumb) {
-            const clickRatio = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
-            scrollElement.scrollTop = clickRatio * maxScroll;
-        }
-
-        dragStartY = event.clientY;
-        dragStartScrollTop = scrollElement.scrollTop;
-        scrollbar.setPointerCapture(event.pointerId);
-    });
-    scrollbar.addEventListener("pointermove", event => {
-        if (!scrollbar.hasPointerCapture(event.pointerId)) return;
-
-        const maxScroll = Math.max(0, scrollElement.scrollHeight - scrollElement.clientHeight);
-        const bounds = scrollbar.getBoundingClientRect();
-        if (maxScroll <= 0 || bounds.height <= 0) return;
-
-        const scrollDelta = ((event.clientY - dragStartY) / bounds.height) * maxScroll;
-        scrollElement.scrollTop = Math.max(0, Math.min(maxScroll, dragStartScrollTop + scrollDelta));
-    });
-
-    const mutationObserver = new MutationObserver(updateScrollbar);
-    const mutationOptions = { childList: true, subtree: true, characterData: true };
-    if (observeDetails) {
-        mutationOptions.attributes = true;
-        mutationOptions.attributeFilter = ["open"];
-        contentElement.querySelectorAll("details").forEach(details => {
-            details.addEventListener("toggle", updateScrollbar);
-        });
-    }
-    mutationObserver.observe(contentElement, mutationOptions);
-    const resizeObserver = new ResizeObserver(updateScrollbar);
-    resizeObserver.observe(scrollElement);
-    resizeObserver.observe(contentElement);
-    if (observeDetails) {
-        contentElement.querySelectorAll("details").forEach(details => resizeObserver.observe(details));
-    }
-    updateScrollbarShape();
-    updateScrollbar();
-}
-
-setupCustomScrollbar(taskScroll, taskScrollScrollbar, taskScrollPanel, taskList);
-setupCustomScrollbar(optionsPanel, optionsPanelScrollbar, taskScrollPanel, optionsPanel, true);
 
 const taskCompletionUrl = taskList?.dataset.completeUrl;
 const taskRequestVerificationToken = document.querySelector('#regenerateTasksForm input[name="__RequestVerificationToken"]')?.value;
@@ -695,7 +580,6 @@ function setAudioVolume(type, volume) {
     }
 }
 
-const soundPathPrefix = new URL("/sfx/", document.baseURI).pathname;
 const musicPathPrefix = new URL("/music/", document.baseURI).pathname;
 const coinGainSound = registerAudioPlayer(new Audio(`${soundPathPrefix}coin_gain.mp3`), "sfx");
 const pearlRewardSound = registerAudioPlayer(new Audio(`${soundPathPrefix}Pearl.mp3`), "sfx");
@@ -760,9 +644,236 @@ function initializeVolumeSlider(slider, output, type, volume) {
 initializeVolumeSlider(musicVolumeSlider, musicVolumeValue, "music", musicVolume);
 initializeVolumeSlider(sfxVolumeSlider, sfxVolumeValue, "sfx", sfxVolume);
 
+document.querySelectorAll("[data-account-edit-dialog]").forEach(button => {
+    const dialogId = button.dataset.accountEditDialog;
+    const dialog = dialogId ? document.getElementById(dialogId) : null;
+    if (!(dialog instanceof HTMLDialogElement)) {
+        throw new Error("The account edit button requires a matching dialog.");
+    }
+
+    button.addEventListener("click", () => {
+        dialog.querySelector("form")?.reset();
+        dialog.querySelectorAll(".account-edit-message").forEach(status => { status.textContent = ""; });
+        dialog.showModal();
+        (dialog.querySelector("[data-account-edit-focus]")
+            || dialog.querySelector('input[name^="New"]'))?.focus();
+    });
+    dialog.querySelectorAll(".account-edit-close").forEach(closeButton => {
+        closeButton.addEventListener("click", () => dialog.close());
+    });
+    dialog.addEventListener("click", event => {
+        if (event.target === dialog) dialog.close();
+    });
+});
+
+const emailEditDialog = document.querySelector("#emailEditDialog");
+const emailChangeVerificationDialog = document.querySelector("#emailChangeVerificationDialog");
+if (emailEditDialog && emailChangeVerificationDialog) {
+    const emailChangeForm = emailEditDialog.querySelector("form");
+    const emailChangeRequestStatus = emailEditDialog.querySelector("[data-email-change-request-status]");
+    const emailChangeSubmitButton = emailChangeForm?.querySelector('button[type="submit"]');
+    const verificationForm = emailChangeVerificationDialog.querySelector("#emailChangeVerificationForm");
+    const verificationCodeInput = emailChangeVerificationDialog.querySelector("#emailChangeVerificationCode");
+    const verificationAddress = emailChangeVerificationDialog.querySelector("#emailChangeVerificationAddress");
+    const verificationChallengeInputs = emailChangeVerificationDialog.querySelectorAll('input[name="challengeId"]');
+    const verificationStatus = emailChangeVerificationDialog.querySelector("[data-email-verification-status]");
+    const resendForm = emailChangeVerificationDialog.querySelector("#emailChangeResendForm");
+    const resendButton = emailChangeVerificationDialog.querySelector("[data-email-resend]");
+    const resendStatus = emailChangeVerificationDialog.querySelector("[data-email-resend-status]");
+    const closeVerificationButton = emailChangeVerificationDialog.querySelector("[data-close-email-verification]");
+    const currentEmail = document.querySelector("#accountCurrentEmail");
+    const accountEmailChangeStatus = document.querySelector("#accountEmailChangeStatus");
+
+    if (!emailChangeForm || !emailChangeRequestStatus || !emailChangeSubmitButton
+        || !verificationForm || !verificationCodeInput || !verificationAddress
+        || verificationChallengeInputs.length === 0 || !verificationStatus
+        || !resendForm || !resendButton || !resendStatus || !closeVerificationButton
+        || !currentEmail || !accountEmailChangeStatus) {
+        throw new Error("Email changes require request, verification, and resend controls.");
+    }
+
+    let emailChangeResendTimer;
+    function startEmailChangeResendCountdown() {
+        window.clearInterval(emailChangeResendTimer);
+        const cooldownSeconds = Number(emailChangeVerificationDialog.dataset.resendCooldownSeconds);
+        if (!Number.isInteger(cooldownSeconds) || cooldownSeconds < 1) {
+            throw new Error("The email verification resend cooldown is invalid.");
+        }
+
+        let remainingSeconds = cooldownSeconds;
+        resendButton.disabled = true;
+        resendButton.textContent = `Resend code in ${remainingSeconds}s`;
+        emailChangeResendTimer = window.setInterval(() => {
+            remainingSeconds -= 1;
+            if (remainingSeconds <= 0) {
+                window.clearInterval(emailChangeResendTimer);
+                resendButton.disabled = false;
+                resendButton.textContent = "Resend verification code";
+                return;
+            }
+
+            resendButton.textContent = `Resend code in ${remainingSeconds}s`;
+        }, 1000);
+    }
+
+    async function postEmailChangeForm(form) {
+        const response = await fetch(form.action, {
+            method: form.method.toUpperCase(),
+            headers: {
+                "Accept": "application/json",
+                "X-Requested-With": "XMLHttpRequest"
+            },
+            body: new FormData(form),
+            credentials: "same-origin"
+        });
+        const result = await response.json();
+        return { response, result };
+    }
+
+    function setVerificationStatus(message) {
+        verificationStatus.textContent = message;
+        verificationStatus.hidden = !message;
+    }
+
+    emailChangeForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (emailChangeSubmitButton.disabled || !emailChangeForm.reportValidity()) return;
+
+        emailChangeSubmitButton.disabled = true;
+        emailChangeRequestStatus.textContent = "Sending verification code...";
+        accountEmailChangeStatus.hidden = true;
+        try {
+            const { response, result } = await postEmailChangeForm(emailChangeForm);
+            if (!response.ok || result.success !== true
+                || typeof result.email !== "string"
+                || typeof result.challengeId !== "string") {
+                emailChangeRequestStatus.textContent = result.message || "We couldn't send a verification code. Please try again.";
+                return;
+            }
+
+            verificationAddress.textContent = result.email;
+            verificationChallengeInputs.forEach(input => { input.value = result.challengeId; });
+            verificationCodeInput.value = "";
+            setVerificationStatus("");
+            resendStatus.textContent = "";
+            emailChangeVerificationDialog.showModal();
+            startEmailChangeResendCountdown();
+            verificationCodeInput.focus();
+        } catch (error) {
+            console.error("Could not request an email address verification code.", error);
+            emailChangeRequestStatus.textContent = "We couldn't send a verification code. Check your connection and try again.";
+        } finally {
+            emailChangeSubmitButton.disabled = false;
+        }
+    });
+
+    verificationCodeInput.addEventListener("input", () => {
+        verificationCodeInput.value = verificationCodeInput.value.replace(/\D/g, "").slice(0, 4);
+    });
+
+    verificationForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const verifyButton = verificationForm.querySelector('button[type="submit"]');
+        if (!verifyButton || verifyButton.disabled || !verificationForm.reportValidity()) return;
+
+        verifyButton.disabled = true;
+        setVerificationStatus("Verifying your email address...");
+        try {
+            const { response, result } = await postEmailChangeForm(verificationForm);
+            if (!response.ok || result.success !== true || typeof result.email !== "string") {
+                setVerificationStatus(result.message || "That code could not be verified. Please try again.");
+                verificationCodeInput.value = "";
+                verificationCodeInput.focus();
+                return;
+            }
+
+            currentEmail.textContent = result.email;
+            accountEmailChangeStatus.textContent = result.message || "Your email address has been verified and updated.";
+            accountEmailChangeStatus.hidden = false;
+            verificationCodeInput.value = "";
+            emailChangeForm.reset();
+            emailChangeVerificationDialog.close();
+            emailEditDialog.close();
+        } catch (error) {
+            console.error("Could not verify the new email address.", error);
+            setVerificationStatus("We couldn't verify the code. Check your connection and try again.");
+        } finally {
+            verifyButton.disabled = false;
+        }
+    });
+
+    resendForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (resendButton.disabled) return;
+
+        resendButton.disabled = true;
+        resendStatus.textContent = "Sending another code...";
+        try {
+            const { response, result } = await postEmailChangeForm(resendForm);
+            resendStatus.textContent = response.ok && result.success === true
+                ? result.message
+                : result.message || "We couldn't resend the code. Please try again.";
+        } catch (error) {
+            console.error("Could not resend the email verification code.", error);
+            resendStatus.textContent = "We couldn't resend the code. Check your connection and try again.";
+        } finally {
+            startEmailChangeResendCountdown();
+        }
+    });
+
+    closeVerificationButton.addEventListener("click", () => emailChangeVerificationDialog.close());
+    emailChangeVerificationDialog.addEventListener("click", event => {
+        if (event.target === emailChangeVerificationDialog) emailChangeVerificationDialog.close();
+    });
+}
+
+const accountPasswordChangeDialog = document.querySelector("#passwordEditDialog");
+if (accountPasswordChangeDialog) {
+    const accountPasswordChangeForm = accountPasswordChangeDialog.querySelector("#accountPasswordChangeForm");
+    const accountPasswordChangeStatus = accountPasswordChangeDialog.querySelector("#accountPasswordChangeStatus");
+    const accountPasswordChangeSubmit = accountPasswordChangeForm?.querySelector('button[type="submit"]');
+    if (!accountPasswordChangeForm || !accountPasswordChangeStatus || !accountPasswordChangeSubmit) {
+        throw new Error("The password change dialog requires its form, status, and submit button.");
+    }
+
+    accountPasswordChangeForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (accountPasswordChangeSubmit.disabled || !accountPasswordChangeForm.reportValidity()) return;
+
+        accountPasswordChangeSubmit.disabled = true;
+        accountPasswordChangeStatus.textContent = "Updating your password...";
+        try {
+            const response = await fetch(accountPasswordChangeForm.action, {
+                method: accountPasswordChangeForm.method.toUpperCase(),
+                headers: {
+                    "Accept": "application/json",
+                    "X-Requested-With": "XMLHttpRequest"
+                },
+                body: new FormData(accountPasswordChangeForm),
+                credentials: "same-origin"
+            });
+            const result = await response.json();
+            if (!response.ok || result.success !== true) {
+                accountPasswordChangeStatus.textContent = result.message || "We couldn't update your password. Please try again.";
+                return;
+            }
+
+            accountPasswordChangeForm.reset();
+            accountPasswordChangeStatus.textContent = result.message || "Your password has been updated.";
+        } catch (error) {
+            console.error("Could not update the account password.", error);
+            accountPasswordChangeStatus.textContent = "We couldn't update your password. Check your connection and try again.";
+        } finally {
+            accountPasswordChangeSubmit.disabled = false;
+        }
+    });
+}
+
 const profileAvatarDialog = document.querySelector("#profileAvatarDialog");
 const accountProfileAvatarPreview = document.querySelector("#accountProfileAvatarPreview");
 const profileAvatarOptions = document.querySelector("#profileAvatarOptions");
+const profileAvatarLockedCollection = document.querySelector("#profileAvatarLockedCollection");
+const profileAvatarLockedOptions = document.querySelector("#profileAvatarLockedOptions");
 const profileAvatarDialogPreview = document.querySelector("#profileAvatarDialogPreview");
 const profileAvatarDialogImage = document.querySelector("#profileAvatarDialogImage");
 const ProfileAvatarColour = document.querySelector("#ProfileAvatarColour");
@@ -783,6 +894,7 @@ document.querySelectorAll(".avatar.has-custom-image, .account-profile-avatar.has
     .forEach(element => element.style.setProperty("--profile-avatar-scale", String(initialProfileAvatarScale / 100)));
 
 if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
+    && profileAvatarLockedCollection && profileAvatarLockedOptions
     && profileAvatarDialogPreview && profileAvatarDialogImage && ProfileAvatarColour
     && profileAvatarScale && profileAvatarScaleValue && profileAvatarStatus
     && profileAvatarForm && profileAvatarSave && profileAvatarClose) {
@@ -848,18 +960,23 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
     function restoreSavedProfileAvatarSelection() {
         const currentAvatar = availableProfileAvatars.find(avatar =>
             avatar.type === (accountProfileAvatarPreview.dataset.avatarType || "default")
+                && !avatar.isLocked
                 && avatar.itemId === (accountProfileAvatarPreview.dataset.avatarItemId || "")
         ) || defaultProfileAvatar;
         ProfileAvatarColour.value = accountProfileAvatarPreview.dataset.avatarColor || "#e9ffff";
         profileAvatarScale.value = String(initialProfileAvatarScale);
         selectProfileAvatar(currentAvatar);
-        profileAvatarStatus.textContent = availableProfileAvatars.length === 1
-            ? "No unlocked fish or objects are in your collection yet."
-            : "";
+        const collectionAvatars = availableProfileAvatars.filter(avatar => avatar.type !== "default");
+        profileAvatarStatus.textContent = collectionAvatars.some(avatar => !avatar.isLocked)
+            ? ""
+            : collectionAvatars.length > 0
+                ? "Reach the listed levels to unlock more fish and objects."
+                : "No unlocked fish or objects are in your collection yet.";
     }
 
     function renderProfileAvatarOptions(options) {
         profileAvatarOptions.replaceChildren();
+        profileAvatarLockedOptions.replaceChildren();
         availableProfileAvatars = [defaultProfileAvatar, ...options];
         availableProfileAvatars.forEach(avatar => {
             const button = document.createElement("button");
@@ -875,9 +992,24 @@ if (profileAvatarDialog && accountProfileAvatarPreview && profileAvatarOptions
             const name = document.createElement("span");
             name.textContent = avatar.type === "default" ? "Default" : avatar.name;
             button.append(image, name);
-            button.addEventListener("click", () => selectProfileAvatar(avatar));
-            profileAvatarOptions.appendChild(button);
+            const optionList = avatar.isLocked ? profileAvatarLockedOptions : profileAvatarOptions;
+            if (avatar.isLocked) {
+                button.classList.add("is-locked");
+                button.disabled = true;
+                button.setAttribute(
+                    "aria-label",
+                    `${avatar.name}, locked until level ${avatar.requiredLevel}.`
+                );
+                const unlockLevel = document.createElement("small");
+                unlockLevel.className = "profile-avatar-option-lock";
+                unlockLevel.textContent = `Locked - Level ${avatar.requiredLevel}`;
+                button.appendChild(unlockLevel);
+            } else {
+                button.addEventListener("click", () => selectProfileAvatar(avatar));
+            }
+            optionList.appendChild(button);
         });
+        profileAvatarLockedCollection.hidden = !options.some(avatar => avatar.isLocked);
     }
 
     async function loadProfileAvatarOptions() {
@@ -1515,34 +1647,6 @@ async function updateDisplayedCoinBalance(nextBalance, coinAnimation, coinChange
     }
 }
 
-// Aquarium Menu Variables
-const storeBtn = document.querySelector("#storeBtn");
-const storePanel = document.querySelector("#tankStorePanel");
-const storeBackdrop = document.querySelector("#tankStoreBackdrop");
-const editorBtn = document.querySelector("#editorBtn");
-const editorToolbar = document.querySelector("#editorToolbar");
-const editorCloseButton = document.querySelector("#editorCloseButton");
-const editorMoreItems = document.querySelector("#editorMoreItems");
-const editorForegroundLabel = document.querySelector("#editorForegroundLabel");
-const editorForegroundNumber = document.querySelector("#editorForegroundNumber");
-const editorInventoryPanel = document.querySelector("#editorInventoryPanel");
-const editorInventoryBackdrop = document.querySelector("#editorInventoryBackdrop");
-
-//console.log("storePanel:", getComputedStyle(storePanel).zIndex);
-//console.log("storeBackdrop:", getComputedStyle(storeBackdrop).zIndex);
-
-//console.log("inventoryPanel:", getComputedStyle(inventoryPanel).zIndex);
-//console.log("inventoryBackdrop:", getComputedStyle(inventoryBackdrop).zIndex);
-
-//console.log("editorToolbar:", getComputedStyle(editorToolbar).zIndex);
-//console.log("editorInventoryPanel:", getComputedStyle(editorInventoryPanel).zIndex);
-//console.log("editorInventoryBackdrop:", getComputedStyle(editorInventoryBackdrop).zIndex);
-
-//console.log("storeBtn:", getComputedStyle(storeBtn).zIndex);
-//console.log("editorBtn:", getComputedStyle(editorBtn).zIndex);
-//console.log("aquarium:", getComputedStyle(aquarium).zIndex);
-
-
 if (document.body.classList.contains("users-page") || document.body.classList.contains("aquarium-page") || document.body.classList.contains("quiz-menu-page") || document.body.classList.contains("question-page") || document.body.classList.contains("task-menu-page")) {
     if (localStorage.getItem("innerTide.graphicalPresentation") === "advanced") {
         document.documentElement.classList.add("graphical-advanced");
@@ -1789,6 +1893,13 @@ document.addEventListener("click", event => {
     if (document.body.classList.contains("question-page") && link.closest(".question-actions")) {
         event.preventDefault();
         sessionStorage.setItem("innerTide.quizExitTransition", "true");
+        const questionScreen = document.querySelector(".question-screen");
+        const quizId = questionScreen?.dataset.quizId;
+        if (quizId && quizId !== "0") {
+            sessionStorage.setItem("innerTide.quizExitQuizId", quizId);
+        } else {
+            sessionStorage.removeItem("innerTide.quizExitQuizId");
+        }
         questionScreen?.classList.add("quiz-exiting");
         window.setTimeout(() => window.location.assign(link.href), 350);
         return;

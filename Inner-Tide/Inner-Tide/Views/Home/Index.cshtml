@@ -6,7 +6,7 @@
 @{
     ViewData["Title"] = "Task Menu";
     ViewData["PageStylesheets"] = new[] { "task-menu.css" };
-    ViewData["PageScripts"] = new[] { "task-menu.js" };
+    ViewData["PageScripts"] = new[] { "task-menu.js", "my-inner-tide.js" };
 
     var accountId = ViewData["AccountId"] as string ?? "";
     var coinCount = 0;
@@ -42,8 +42,12 @@
             email = currentUser.Email ?? "";
             profileAvatarType = currentUser.ProfileAvatarType ?? "";
             profileAvatarItemId = currentUser.ProfileAvatarItemId ?? "";
-            profileAvatarSprite = currentUser.ProfileAvatarSprite ?? profileAvatarSprite;
-            profileAvatarName = currentUser.ProfileAvatarName ?? profileAvatarName;
+            if (!string.IsNullOrWhiteSpace(currentUser.ProfileAvatarSprite)) {
+                profileAvatarSprite = currentUser.ProfileAvatarSprite;
+            }
+            if (!string.IsNullOrWhiteSpace(currentUser.ProfileAvatarName)) {
+                profileAvatarName = currentUser.ProfileAvatarName;
+            }
             if (currentUser.ProfileAvatarColour is { } savedColor
                 && ProfileAvatarColours.IsValidHexColor(savedColor)) {
                 ProfileAvatarColour = savedColor;
@@ -105,8 +109,8 @@
             <button class="round-button" id="settingsButton" type="button">
                 <img src="img/settings_icon.png" alt="">
             </button>
-            <button class="round-button" type="button">
-                <a asp-controller="Users" asp-action="Logout"> <img src="img/logout_icon.png" alt=""> </a>
+            <button class="round-button" id="signOutButton" type="button" aria-label="Sign out">
+                <img src="img/logout_icon.png" alt="">
             </button>
             <button class="round-button" id="creditsButton" type="button">
                 <img src="img/credits_icon.png" alt="">
@@ -200,7 +204,6 @@
             <details class="account-settings">
                 <summary>Account Settings</summary>
                 <div class="account-avatar-setting">
-                    <span>Profile image</span>
                     <button class="options-back account-profile-avatar @(string.IsNullOrWhiteSpace(profileAvatarType) ? "" : "has-custom-image")"
                             id="accountProfileAvatarPreview"
                             type="button"
@@ -212,23 +215,118 @@
                             style="--profile-avatar-color: @ProfileAvatarColour; --profile-avatar-color-dark: @profileAvatarDarkColor;">
                         <span>Edit Profile Picture</span>
                     </button>
-                    <small>Choose an unlocked fish or object and customize its background color.</small>
                 </div>
-                <form asp-controller="Users" asp-action="UpdateAccountSettings" method="post">
-                    <label>
-                        <span>Username</span>
-                        <input type="text" name="NewUserName" autocomplete="username" value="@userName">
-                    </label>
-                    <label>
-                        <span>Email Address</span>
-                        <input type="email" name="NewEmail" autocomplete="email" value="@email">
-                    </label>
-                    <label>
-                        <span>Current Password (required to save)</span>
-                        <input type="password" name="CurrentPassword" autocomplete="current-password" required>
-                    </label>
-                    <button class="options-back" type="submit">Save Account Changes</button>
-                </form>
+                <div class="account-setting-actions">
+                    <button class="options-back" type="button" data-account-edit-dialog="usernameEditDialog">Change Username</button>
+                    <button class="options-back" type="button" data-account-edit-dialog="emailEditDialog">Change Email Address</button>
+                    <button class="options-back" type="button" data-account-edit-dialog="passwordEditDialog">Change Password</button>
+                </div>
+                <p class="account-settings-message success" id="accountEmailChangeStatus" role="status" aria-live="polite" hidden></p>
+                <dialog class="account-edit-dialog" id="passwordEditDialog" aria-labelledby="passwordEditHeading">
+                    <form asp-controller="Users" asp-action="UpdateAccountPassword" method="post" id="accountPasswordChangeForm">
+                        @Html.AntiForgeryToken()
+                        <header>
+                            <h2 id="passwordEditHeading">Change Password</h2>
+                            <button class="account-edit-close" type="button" aria-label="Close">
+                                <img src="~/img/close_icon.png" alt="">
+                            </button>
+                        </header>
+                        <label>
+                            <span>Current password</span>
+                            <input type="password" name="CurrentPassword" autocomplete="current-password" data-account-edit-focus required>
+                        </label>
+                        <label>
+                            <span>New password</span>
+                            <input type="password" name="NewPassword" autocomplete="new-password" required>
+                        </label>
+                        <label>
+                            <span>Confirm new password</span>
+                            <input type="password" name="ConfirmNewPassword" autocomplete="new-password" required>
+                        </label>
+                        <p class="account-edit-message" id="accountPasswordChangeStatus" role="status" aria-live="polite"></p>
+                        <footer>
+                            <button class="options-back" type="submit">Save Password</button>
+                        </footer>
+                    </form>
+                </dialog>
+                <dialog class="account-edit-dialog" id="usernameEditDialog" aria-labelledby="usernameEditHeading">
+                    <form asp-controller="Users" asp-action="UpdateAccountSettings" method="post">
+                        @Html.AntiForgeryToken()
+                        <header>
+                            <h2 id="usernameEditHeading">Change Username</h2>
+                            <button class="account-edit-close" type="button" aria-label="Close">
+                                <img src="~/img/close_icon.png" alt="">
+                            </button>
+                        </header>
+                        <p class="account-edit-current">
+                            <span>Current username</span>
+                            <strong>@userName</strong>
+                        </p>
+                        <label>
+                            <span>New username</span>
+                            <input type="text" name="NewUserName" autocomplete="username" maxlength="256" required>
+                        </label>
+                        <label>
+                            <span>Re-enter your password</span>
+                            <input type="password" name="CurrentPassword" autocomplete="current-password" required>
+                        </label>
+                        <footer>
+                            <button class="options-back" type="submit">Save Username</button>
+                        </footer>
+                    </form>
+                </dialog>
+                <dialog class="account-edit-dialog" id="emailEditDialog" aria-labelledby="emailEditHeading">
+                    <form asp-controller="Users" asp-action="RequestEmailChangeCode" method="post">
+                        @Html.AntiForgeryToken()
+                        <header>
+                            <h2 id="emailEditHeading">Change Email Address</h2>
+                            <button class="account-edit-close" type="button" aria-label="Close">
+                                <img src="~/img/close_icon.png" alt="">
+                            </button>
+                        </header>
+                        <p class="account-edit-current">
+                            <span>Current email address</span>
+                            <strong id="accountCurrentEmail">@email</strong>
+                        </p>
+                        <label>
+                            <span>New email address</span>
+                            <input type="email" name="NewEmail" autocomplete="email" maxlength="256" required>
+                        </label>
+                        <label>
+                            <span>Re-enter your password</span>
+                            <input type="password" name="CurrentPassword" autocomplete="current-password" required>
+                        </label>
+                        <p class="account-edit-message" data-email-change-request-status role="status" aria-live="polite"></p>
+                        <footer>
+                            <button class="options-back" type="submit">Send Verification Code</button>
+                        </footer>
+                    </form>
+                </dialog>
+                <dialog class="account-email-verification-dialog" id="emailChangeVerificationDialog"
+                        aria-labelledby="emailChangeVerificationHeading" data-resend-cooldown-seconds="30">
+                    <button class="account-email-verification-close" type="button" data-close-email-verification aria-label="Close verification dialog">
+                        <img src="~/img/close_icon.png" alt="">
+                    </button>
+                    <div class="account-email-verification-content">
+                        <h2 id="emailChangeVerificationHeading">Check your inbox</h2>
+                        <p>We sent a 4-digit verification code to <strong id="emailChangeVerificationAddress"></strong>.</p>
+                        <p class="account-email-verification-status" data-email-verification-status role="status" aria-live="polite" hidden></p>
+                        <form asp-controller="Users" asp-action="VerifyEmailChangeCode" method="post" id="emailChangeVerificationForm">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="challengeId">
+                            <input id="emailChangeVerificationCode" name="code" type="text" inputmode="numeric"
+                                   aria-label="4-digit verification code" autocomplete="one-time-code"
+                                   maxlength="4" pattern="[0-9]{4}" placeholder="0000" required>
+                            <button class="options-back" type="submit">Verify Email Address</button>
+                        </form>
+                        <form asp-controller="Users" asp-action="ResendEmailChangeCode" method="post" id="emailChangeResendForm">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="challengeId">
+                            <button type="submit" data-email-resend disabled>Resend code in 30s</button>
+                            <p data-email-resend-status role="status" aria-live="polite"></p>
+                        </form>
+                    </div>
+                </dialog>
             </details>
             <details class="options-dropdown data-settings">
                 <summary>Data Settings</summary>
@@ -281,21 +379,25 @@
                             <img id="profileAvatarDialogImage" src="@profileAvatarSprite" alt="">
                         </div>
                         <label class="profile-avatar-color-control" for="ProfileAvatarColour">
-                            Background color
+                            Base Color
                             <input id="ProfileAvatarColour" type="color" value="@ProfileAvatarColour">
                         </label>
-                        <p class="profile-avatar-dialog-hint">The second gradient color is darkened automatically.</p>
                         <label class="profile-avatar-scale-control" for="ProfileAvatarScale">
                             <span>Image size <output id="profileAvatarScaleValue" for="ProfileAvatarScale">100%</output></span>
                             <input id="ProfileAvatarScale" type="range" min="50" max="150" step="5" value="100">
                         </label>
                     </section>
                     <section class="profile-avatar-collection">
-                        <h3>Your collection</h3>
-                        <div class="profile-avatar-options" id="profileAvatarOptions"></div>
+                        <div class="profile-avatar-collection-group">
+                            <h3>Your collection</h3>
+                            <div class="profile-avatar-options" id="profileAvatarOptions"></div>
+                        </div>
+                        <div class="profile-avatar-collection-group profile-avatar-locked-collection" id="profileAvatarLockedCollection" hidden>
+                            <h3>Locked collection</h3>
+                            <div class="profile-avatar-options" id="profileAvatarLockedOptions"></div>
+                        </div>
                     </section>
                 </div>
-                <p class="profile-avatar-status" id="profileAvatarStatus"></p>
                 <footer class="profile-avatar-dialog-actions">
                     <button class="options-back" id="profileAvatarSave" type="button">Save profile image</button>
                 </footer>
@@ -308,9 +410,21 @@
             </button>
             <img class="credits-logo" src="img/Team_1.png" alt="Serene Stallions">
             <ul class="credits-list">
-                <li><a href="https://github.com/A-Pinnell" target="_blank">A-Pinnell</a></li>
-                <li><a href="https://github.com/emmaSauve" target="_blank">emmaSauve</a></li>
-                <li><a href="https://github.com/johnstonMatthew" target="_blank">johnstonMatthew</a></li>
+                <li>
+                    <a href="https://github.com/A-Pinnell" target="_blank" rel="noopener noreferrer">
+                        <img src="img/github.png" alt=""><span>A-Pinnell</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="https://github.com/emmaSauve" target="_blank" rel="noopener noreferrer">
+                        <img src="img/github.png" alt=""><span>emmaSauve</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="https://github.com/johnstonMatthew" target="_blank" rel="noopener noreferrer">
+                        <img src="img/github.png" alt=""><span>johnstonMatthew</span>
+                    </a>
+                </li>
             </ul>
         </section>
 
@@ -325,7 +439,7 @@
                     <span class="element-action-icon element-icon"><img src="img/additional_quiz.png" alt=""></span>
                     <span>Additional Quizzes</span>
                 </a>
-                <a class="element-action" asp-area="" asp-controller="Users" asp-action="MyInnerTide" asp-route-from="task">
+                <a class="element-action task-inner-tide-link" asp-area="" asp-controller="Users" asp-action="MyInnerTide" asp-route-from="task">
                     <span class="element-action-icon element-icon"><img src="img/task_stats.png" alt=""></span>
                     <span>My Inner Tide</span>
                 </a>
@@ -426,5 +540,13 @@
         </div>
         <p id="regenerateTasksStatus" class="task-regeneration-status" hidden></p>
         <button type="button" class="task-regeneration-cancel" id="regenerateTasksCancel">Cancel</button>
+    </dialog>
+    <dialog class="sign-out-dialog" id="signOutDialog" aria-labelledby="signOutHeading" aria-describedby="signOutMessage">
+        <h2 id="signOutHeading">Are you sure you want to sign out?</h2>
+        <p id="signOutMessage">Your fish will miss you!</p>
+        <div class="sign-out-dialog-actions">
+            <button class="sign-out-cancel" id="cancelSignOutButton" type="button" autofocus>Cancel</button>
+            <a class="sign-out-confirm" asp-controller="Users" asp-action="Logout">Sign out</a>
+        </div>
     </dialog>
 </body>

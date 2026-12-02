@@ -47,7 +47,7 @@ namespace Inner_TideMVCTest {
             _signInManagerMock = GetMockSignInManager(_userManagerMock.Object);
             _userManagerMock
                 .Setup(userManager => userManager.GetUserAsync(It.IsAny<ClaimsPrincipal>()))
-                .ReturnsAsync(new User { Id = "1", UserName = "TestUser" });
+                .ReturnsAsync(new User { Id = "1", UserName = "TestUser", FirstTimeLogin = true });
 
             controller = new QuizController(_context, _userManagerMock.Object);
 
@@ -220,6 +220,7 @@ namespace Inner_TideMVCTest {
 
             Assert.IsNotNull(viewResult);
             Assert.AreEqual("Question", viewResult.ViewName);
+            Assert.AreEqual(1, viewResult.ViewData["QuizId"]);
         }
 
         [TestMethod]
@@ -360,6 +361,50 @@ namespace Inner_TideMVCTest {
             Assert.AreEqual(0, response.GetProperty("reward").GetInt32());
             var values = await _context.UserCategoryValues.SingleAsync();
             Assert.AreEqual(40, values.Sleep);
+        }
+
+        [TestMethod]
+        public async System.Threading.Tasks.Task SaveAnswerRejectsRegularQuizzesUntilSetupIsComplete() {
+            _context.Quizzes.Add(new Quiz { QuizId = 1, QuizTitle = "Sleep Quiz", CoinRewards = 10 });
+            _context.Questions.Add(new Question { QuestionId = 1, QuestionTitle = "Sleep", CategoryTag = "Sleep" });
+            var quizQuestion = new QuizQuestion {
+                QuizId = 1,
+                UserId = "1",
+                QuestionId = 1,
+                AnswerValue = 0
+            };
+            _context.QuizQuestions.Add(quizQuestion);
+            await _context.SaveChangesAsync();
+            _userManagerMock
+                .Setup(userManager => userManager.GetUserAsync(It.IsAny<ClaimsPrincipal>()))
+                .ReturnsAsync(new User { Id = "1", UserName = "TestUser", FirstTimeLogin = false });
+
+            var result = await controller.SaveAnswer(quizQuestion.QuizQuestionId, 5);
+
+            Assert.IsInstanceOfType(result, typeof(ForbidResult));
+            Assert.AreEqual(0, (await _context.QuizQuestions.SingleAsync()).AnswerValue);
+        }
+
+        [TestMethod]
+        public async System.Threading.Tasks.Task SaveAnswerAllowsSetupQuizBeforeSetupIsComplete() {
+            _context.Quizzes.Add(new Quiz { QuizId = 1, QuizTitle = Quiz.SetupQuizTitle, CoinRewards = 5 });
+            _context.Questions.Add(new Question { QuestionId = 1, QuestionTitle = "Sleep", CategoryTag = "Sleep" });
+            var quizQuestion = new QuizQuestion {
+                QuizId = 1,
+                UserId = "1",
+                QuestionId = 1,
+                AnswerValue = 0
+            };
+            _context.QuizQuestions.Add(quizQuestion);
+            await _context.SaveChangesAsync();
+            _userManagerMock
+                .Setup(userManager => userManager.GetUserAsync(It.IsAny<ClaimsPrincipal>()))
+                .ReturnsAsync(new User { Id = "1", UserName = "TestUser", FirstTimeLogin = false });
+
+            var result = await controller.SaveAnswer(quizQuestion.QuizQuestionId, 5);
+
+            Assert.IsInstanceOfType(result, typeof(JsonResult));
+            Assert.AreEqual(5, (await _context.QuizQuestions.SingleAsync()).AnswerValue);
         }
 
         [TestMethod]

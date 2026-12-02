@@ -1665,7 +1665,7 @@
     left: 50%;
     margin: 0;
     color: #e9ffe8;
-    font: 900 clamp(24px, 3vw, 40px)/1 "Neuropolx", sans-serif;
+    font: 900 clamp(24px, 3vw, 40px)/1 "Aquino", "Neuropolx", sans-serif;
     letter-spacing: .04em;
     text-shadow: 0 3px 0 #205d28, 0 0 14px rgba(173, 255, 164, .65);
     opacity: 0;
@@ -1718,7 +1718,58 @@
 }
 
 .editor-inventory-panel .store-catalog {
-    scrollbar-color: rgba(48, 145, 61, .8) rgba(233, 255, 228, .62);
+    width: calc(100% - 24px);
+    scrollbar-width: none;
+}
+
+.editor-inventory-catalog-frame {
+    position: relative;
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+}
+
+.editor-inventory-catalog-frame[hidden] {
+    display: none;
+}
+
+.editor-inventory-empty-state {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: grid;
+    margin: 0;
+    padding: 24px;
+    place-items: center;
+    color: #226934;
+    font: 700 clamp(16px, 2vw, 24px)/1.4 "Aquino", "Neuropolx", sans-serif;
+    text-align: center;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .8);
+    pointer-events: none;
+}
+
+.editor-inventory-empty-state[hidden] {
+    display: none;
+}
+
+.editor-inventory-panel .store-catalog::-webkit-scrollbar {
+    display: none;
+}
+
+.editor-inventory-scrollbar {
+    top: 0;
+    right: 0;
+    width: 18px;
+    height: 100%;
+}
+
+.editor-inventory-scrollbar .task-scrollbar-track {
+    stroke: rgba(48, 145, 61, .48);
+}
+
+.editor-inventory-scrollbar .task-scrollbar-thumb {
+    stroke: #e9ffe8;
 }
 
 .editor-inventory-panel .store-item {
@@ -2593,6 +2644,13 @@ object-fit: cover;
     transition: transform .65s cubic-bezier(.22, 1, .36, 1), filter .25s ease, visibility 0s;
 }
 
+.aquarium-hide-button .aquarium-hide-show-icon,
+.aquarium-hide-exit .aquarium-hide-hide-icon {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+}
+
 .aquarium-page.editor-mode .aquarium-hide-button,
 .aquarium-page.aquarium-hide-mode .aquarium-hide-button,
 .aquarium-page.aquarium-feeding-mode .aquarium-hide-button,
@@ -2605,13 +2663,21 @@ object-fit: cover;
 
 .aquarium-page.editor-mode:not(.aquarium-hide-mode) .aquarium-hide-button {
     z-index: 46;
-    top: calc(max(12px, 2.5vh) + clamp(52px, 5vw, 68px) + 10px);
-    right: max(6px, 1vw);
-    bottom: auto;
+    top: auto;
+    right: clamp(12px, 2vw, 28px);
+    bottom: clamp(12px, 2vh, 28px);
     opacity: 1;
     pointer-events: auto;
     transform: none;
     visibility: visible;
+}
+
+.aquarium-page.editor-mode.editor-inventory-open .aquarium-hide-button {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(12px);
+    transition: opacity .25s ease, transform .65s cubic-bezier(.22, 1, .36, 1), filter .25s ease, visibility 0s linear .25s;
+    visibility: hidden;
 }
 
 .aquarium-page.editor-isolate-layer .sand-object-grid:not(.is-isolation-visible),
@@ -2726,6 +2792,105 @@ object-fit: cover;
     opacity: 0;
     visibility: hidden;
     transition: opacity .35s ease, visibility .35s ease;
+}
+
+@keyframes aquarium-hide-show-jiggle {
+    0%, 100% {
+        transform: rotate(0);
+    }
+
+    25% {
+        transform: rotate(-8deg);
+    }
+
+    80% {
+        transform: rotate(8deg);
+    }
+}
+
+.aquarium-hide-button:not(.is-hiding):hover .aquarium-icon-frame > img:first-child,
+.aquarium-hide-exit:not(.is-showing):hover .aquarium-icon-frame > img:first-child {
+    animation: aquarium-hide-show-jiggle .42s ease-in-out infinite;
+    transform-origin: center;
+}
+
+.aquarium-hide-button.is-hiding .aquarium-icon-frame {
+    animation: aquarium-hide-show-button-bounce .62s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.aquarium-hide-exit.is-showing .aquarium-icon-frame {
+    animation: aquarium-hide-show-button-bounce .62s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.aquarium-hide-button.is-hiding .aquarium-icon-frame > img:first-child {
+    animation: aquarium-hide-icon-switch-out .62s ease both;
+}
+
+.aquarium-hide-button.is-hiding .aquarium-hide-show-icon {
+    animation: aquarium-hide-icon-switch-in .62s ease both;
+}
+
+.aquarium-hide-exit.is-showing .aquarium-icon-frame > img:first-child {
+    animation: aquarium-hide-icon-switch-out .62s ease both;
+}
+
+.aquarium-hide-exit.is-showing .aquarium-hide-hide-icon {
+    animation: aquarium-hide-icon-switch-in .62s ease both;
+}
+
+@keyframes aquarium-hide-show-button-bounce {
+    0%, 100% {
+        transform: translateY(0) scale(1);
+    }
+
+    35% {
+        transform: translateY(-34px) scale(1.12);
+    }
+
+    55% {
+        transform: translateY(-19px) scale(.96);
+    }
+
+    76% {
+        transform: translateY(-25px) scale(1.04);
+    }
+}
+
+@keyframes aquarium-hide-icon-switch-out {
+    0%, 38% {
+        opacity: 1;
+    }
+
+    52%, 100% {
+        opacity: 0;
+    }
+}
+
+@keyframes aquarium-hide-icon-switch-in {
+    0%, 38% {
+        opacity: 0;
+    }
+
+    52%, 100% {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .aquarium-hide-button:not(.is-hiding):hover .aquarium-icon-frame > img:first-child,
+    .aquarium-hide-exit:not(.is-showing):hover .aquarium-icon-frame > img:first-child {
+        animation: none;
+    }
+
+    .aquarium-hide-button.is-hiding .aquarium-icon-frame,
+    .aquarium-hide-button.is-hiding .aquarium-icon-frame > img:first-child,
+    .aquarium-hide-button.is-hiding .aquarium-hide-show-icon,
+    .aquarium-hide-exit.is-showing .aquarium-icon-frame,
+    .aquarium-hide-exit.is-showing .aquarium-icon-frame > img:first-child,
+    .aquarium-hide-exit.is-showing .aquarium-hide-hide-icon {
+        animation-duration: .01ms;
+        animation-delay: 0s;
+    }
 }
 
 .aquarium-page .aquarium-hide-exit[hidden] {

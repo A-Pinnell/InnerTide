@@ -1,48 +1,3 @@
-const setupResultProgressBars = Array.from(document.querySelectorAll(".setup-results-progress[data-target-value]"));
-
-if (setupResultProgressBars.length > 0) {
-    const targets = setupResultProgressBars.map(progress => ({
-        progress,
-        value: Number(progress.dataset.targetValue),
-        previous: progress.dataset.hasChange === "true"
-            ? Number(progress.dataset.previousValue)
-            : null,
-        fill: progress.querySelector(".setup-results-progress-fill"),
-        change: progress.querySelector(".setup-results-progress-change")
-    }));
-
-    if (targets.some(({ value, previous, fill }) =>
-        !Number.isFinite(value) || value < 0 || value > 100 ||
-        (previous !== null && (!Number.isFinite(previous) || previous < 0 || previous > 100)) ||
-        !fill)) {
-        throw new RangeError("Setup result progress values must be between 0 and 100.");
-    }
-
-    function renderProgressBars(progress) {
-        targets.forEach(({ progress: bar, value, previous, fill, change }) => {
-            const start = previous === null ? 0 : previous;
-            const end = previous === null ? value : Math.min(previous, value);
-            const fillValue = start + (end - start) * progress;
-            fill.style.width = `${fillValue}%`;
-            if (change) {
-                change.style.left = `${Math.min(previous, value)}%`;
-                change.style.width = `${Math.abs(value - previous) * progress}%`;
-            }
-        });
-    }
-
-    const duration = 900;
-    const startTime = performance.now();
-
-    function animateProgressBars(now) {
-        const linearProgress = Math.min(1, (now - startTime) / duration);
-        renderProgressBars(1 - Math.pow(1 - linearProgress, 3));
-        if (linearProgress < 1) window.requestAnimationFrame(animateProgressBars);
-    }
-
-    window.requestAnimationFrame(animateProgressBars);
-}
-
 const innerTideCategories = Array.from(document.querySelectorAll(".setup-results-category[data-category-name]"))
     .map(category => {
         const progress = category.querySelector(".setup-results-progress");
@@ -203,12 +158,12 @@ function renderRanking(categories) {
 
     const rankingItems = strongest.map((category, index) => ({
         category,
-        label: `${index + 1}. ${category.name}`,
+        rankPosition: index + 1,
         isNewTopStrength: category === newTopStrength
     }));
 
     ranking.replaceChildren();
-    rankingItems.forEach(({ category, label, isNewTopStrength }) => {
+    rankingItems.forEach(({ category, rankPosition, isNewTopStrength }) => {
         const row = document.createElement("div");
         row.className = `setup-results-ranking-row${isNewTopStrength ? " updated" : ""}`;
 
@@ -216,7 +171,11 @@ function renderRanking(categories) {
         heading.className = "setup-results-ranking-heading";
 
         const name = document.createElement("span");
-        name.textContent = label;
+        name.className = "setup-results-ranking-label";
+        const rank = document.createElement("span");
+        rank.className = "setup-results-ranking-number";
+        rank.textContent = `${rankPosition}.`;
+        name.append(rank, document.createTextNode(` ${category.name}`));
         const value = document.createElement("strong");
         if (!isNewTopStrength) {
             value.textContent = `${category.value}%`;
@@ -246,9 +205,11 @@ function renderRanking(categories) {
 
 function renderCategoryComparison(categories) {
     const comparison = document.getElementById("inner-tide-category-comparison");
-    if (!comparison) return;
+    const yAxis = document.getElementById("inner-tide-category-y-axis");
+    if (!comparison || !yAxis) return;
 
     const height = 250;
+    const axisWidth = 50;
     const left = 48;
     const right = 18;
     const top = 24;
@@ -264,6 +225,17 @@ function renderCategoryComparison(categories) {
     const colors = ["#d69fff", "#a86bc9", "#efb0f5", "#8c78d8", "#bd76c7", "#e68ccb"];
 
     comparison.replaceChildren();
+    yAxis.replaceChildren();
+    yAxis.setAttribute("viewBox", `0 0 ${axisWidth} ${height}`);
+    yAxis.setAttribute("width", String(axisWidth));
+    yAxis.setAttribute("height", String(height));
+    yAxis.appendChild(createSvgElement("rect", {
+        x: 0,
+        y: 0,
+        width: left,
+        height,
+        fill: "none"
+    }));
     comparison.setAttribute("viewBox", `0 0 ${chartWidth} ${height}`);
     comparison.setAttribute("width", String(chartWidth));
     comparison.setAttribute("height", String(height));
@@ -283,14 +255,14 @@ function renderCategoryComparison(categories) {
             y: y + 4,
             fill: "rgba(247, 244, 255, .72)",
             "font-size": "11",
-            "font-family": "Neuropolx, sans-serif",
+            "font-family": "Hydration, sans-serif",
             "text-anchor": "end"
         });
         tick.textContent = String(value);
-        comparison.appendChild(tick);
+        yAxis.appendChild(tick);
     });
 
-    comparison.appendChild(createSvgElement("line", {
+    yAxis.appendChild(createSvgElement("line", {
         x1: left,
         y1: top,
         x2: left,
@@ -333,7 +305,7 @@ function renderCategoryComparison(categories) {
             y: Math.max(top - 3, Math.min(currentBarY, previousBarY) - 7),
             fill: "#fff",
             "font-size": hasPrevious ? "9" : "11",
-            "font-family": "Neuropolx, sans-serif",
+            "font-family": "Hydration, sans-serif",
             "text-anchor": "middle"
         });
         valueLabel.textContent = hasPrevious
@@ -359,4 +331,42 @@ if (innerTideCategories.length > 0) {
     renderRadarChart(innerTideCategories);
     renderRanking(innerTideCategories);
     renderCategoryComparison(innerTideCategories);
+}
+
+const myInnerTide = document.querySelector(".setup-results-my-inner-tide");
+const setupResultsClose = myInnerTide
+    ?.closest(".setup-results-card")
+    ?.querySelector(".setup-results-close");
+const setupResultsPage = document.querySelector(".setup-results-page");
+
+if (setupResultsClose && setupResultsPage) {
+    setupResultsClose.addEventListener("click", event => {
+        if (event.defaultPrevented || event.button !== 0 ||
+            event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+        event.preventDefault();
+        const destination = new URL(setupResultsClose.href, window.location.href);
+        if (/\/quiz(?:\/|$)/i.test(destination.pathname)) {
+            sessionStorage.setItem("innerTide.taskToQuizTransition", "true");
+        }
+
+        const transitionDuration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 350;
+        setupResultsPage.classList.add("is-leaving");
+        window.setTimeout(() => window.location.assign(destination.href), transitionDuration);
+    });
+}
+
+const taskInnerTideLink = document.querySelector(".task-inner-tide-link");
+if (taskInnerTideLink) {
+    if (typeof window.startTaskMenuExitTransition !== "function") {
+        throw new Error("The My Inner Tide link requires the task menu exit transition.");
+    }
+
+    taskInnerTideLink.addEventListener("click", event => {
+        if (event.defaultPrevented || event.button !== 0 ||
+            event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+        event.preventDefault();
+        window.startTaskMenuExitTransition(new URL(taskInnerTideLink.href));
+    });
 }

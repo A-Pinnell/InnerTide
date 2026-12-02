@@ -18,6 +18,17 @@ let objectPlacementInProgress = false;
 let pendingObjectPlacementSaves = 0;
 let refreshObjectsAfterPlacementSave = false;
 let objectPlacementNoticeTimeout;
+const storeBtn = document.querySelector("#storeBtn");
+const storePanel = document.querySelector("#tankStorePanel");
+const storeBackdrop = document.querySelector("#tankStoreBackdrop");
+const editorBtn = document.querySelector("#editorBtn");
+const editorToolbar = document.querySelector("#editorToolbar");
+const editorCloseButton = document.querySelector("#editorCloseButton");
+const editorMoreItems = document.querySelector("#editorMoreItems");
+const editorForegroundLabel = document.querySelector("#editorForegroundLabel");
+const editorForegroundNumber = document.querySelector("#editorForegroundNumber");
+const editorInventoryPanel = document.querySelector("#editorInventoryPanel");
+const editorInventoryBackdrop = document.querySelector("#editorInventoryBackdrop");
 
 window.setAquariumTilt = function (x, _y, orientation) {
     if (!document.body.classList.contains("aquarium-page") ||
@@ -949,7 +960,11 @@ function renderEditorInventoryItems() {
 
     inventoryContainer.replaceChildren();
 
-    getEditorLayerItems(inventoryItemsCache).forEach(i => {
+    const items = getEditorLayerItems(inventoryItemsCache);
+    const emptyState = document.querySelector("#editorInventoryObjectsEmpty");
+    if (emptyState) emptyState.hidden = items.length > 0;
+
+    items.forEach(i => {
         const item = document.createElement("div");
         item.className = "store-item";
         item.setAttribute("value", i.userItemId);
@@ -1014,6 +1029,9 @@ async function renderInventoryFish() {
         if (!inventoryContainer) return;
 
         inventoryContainer.innerHTML = "";
+
+        const emptyState = document.querySelector("#editorInventoryFishEmpty");
+        if (emptyState) emptyState.hidden = fish.length > 0;
 
         const fishStacks = [...fish.reduce((stacks, ownedFish) => {
             const stack = stacks.get(ownedFish.fishId) ?? [];
@@ -1086,6 +1104,10 @@ if (document.body.classList.contains("aquarium-page")) {
     let lastPointerX = 0;
     let lastPointerY = 0;
     let hideModeClockInterval;
+    let hideTransitionTimeout = 0;
+    let hideTransitionInProgress = false;
+    let showTransitionTimeout = 0;
+    let showTransitionInProgress = false;
     let restoreAndroidFullscreenAfterHide = false;
     let feedingControlsTransitionId = 0;
     let feedingControlsExitTimeout = 0;
@@ -1267,26 +1289,52 @@ if (document.body.classList.contains("aquarium-page")) {
                 return;
             }
 
-            if (isAndroidVersion
-                && document.fullscreenElement
-                && typeof document.exitFullscreen === "function"
-                && typeof document.documentElement.requestFullscreen === "function") {
-                restoreAndroidFullscreenAfterHide = true;
-                document.exitFullscreen().catch(error => {
-                    restoreAndroidFullscreenAfterHide = false;
-                    console.error("Could not exit fullscreen to show the Android status bar.", error);
+            if (hideTransitionInProgress) return;
+            const hideButtonIconFrame = hideButton.querySelector(".aquarium-icon-frame");
+            if (!hideButtonIconFrame) {
+                throw new Error("Cannot animate aquarium hide mode because its icon is missing.");
+            }
+
+            hideTransitionInProgress = true;
+            hideButton.disabled = true;
+            hideButton.classList.add("is-hiding");
+
+            const startHideMode = () => {
+                if (!hideTransitionInProgress) return;
+
+                hideTransitionInProgress = false;
+                window.clearTimeout(hideTransitionTimeout);
+                hideTransitionTimeout = 0;
+                hideButtonIconFrame.removeEventListener("animationend", onHideButtonBounceEnd);
+                if (isAndroidVersion
+                    && document.fullscreenElement
+                    && typeof document.exitFullscreen === "function"
+                    && typeof document.documentElement.requestFullscreen === "function") {
+                    restoreAndroidFullscreenAfterHide = true;
+                    document.exitFullscreen().catch(error => {
+                        restoreAndroidFullscreenAfterHide = false;
+                        console.error("Could not exit fullscreen to show the Android status bar.", error);
+                    });
+                }
+                window.InnerTideAndroid?.setHideMode(true);
+                if (!isAndroidVersion) {
+                    updateHideModeClock();
+                    hideModeClockInterval = window.setInterval(updateHideModeClock, 1000);
+                }
+                hideExitButton.hidden = false;
+                window.requestAnimationFrame(() => {
+                    document.body.classList.add("aquarium-hide-mode");
+                    hideExitButton.focus({ preventScroll: true });
                 });
-            }
-            window.InnerTideAndroid?.setHideMode(true);
-            if (!isAndroidVersion) {
-                updateHideModeClock();
-                hideModeClockInterval = window.setInterval(updateHideModeClock, 1000);
-            }
-            hideExitButton.hidden = false;
-            window.requestAnimationFrame(() => {
-                document.body.classList.add("aquarium-hide-mode");
-                hideExitButton.focus({ preventScroll: true });
-            });
+            };
+            const onHideButtonBounceEnd = event => {
+                if (event.target !== hideButtonIconFrame
+                    || event.animationName !== "aquarium-hide-button-bounce") return;
+                startHideMode();
+            };
+
+            hideButtonIconFrame.addEventListener("animationend", onHideButtonBounceEnd);
+            hideTransitionTimeout = window.setTimeout(startHideMode, 720);
         });
 
         hideExitButton.addEventListener("click", () => {
@@ -1296,19 +1344,48 @@ if (document.body.classList.contains("aquarium-page")) {
                 actionsButton?.focus();
                 return;
             }
-            window.clearInterval(hideModeClockInterval);
-            document.body.classList.remove("aquarium-hide-mode");
-            window.InnerTideAndroid?.setHideMode(false);
+
+            if (!document.body.classList.contains("aquarium-hide-mode") || showTransitionInProgress) return;
+            const showButtonIconFrame = hideExitButton.querySelector(".aquarium-icon-frame");
+            if (!showButtonIconFrame) {
+                throw new Error("Cannot animate aquarium show mode because its icon is missing.");
+            }
+
+            showTransitionInProgress = true;
+            hideExitButton.classList.add("is-showing");
             if (restoreAndroidFullscreenAfterHide) {
                 restoreAndroidFullscreenAfterHide = false;
                 document.documentElement.requestFullscreen().catch(error => {
                     console.error("Could not restore fullscreen after hide mode.", error);
                 });
             }
-            hideButton.focus({ preventScroll: true });
-            window.setTimeout(() => {
-                hideExitButton.hidden = true;
-            }, 400);
+
+            const finishShowMode = () => {
+                if (!showTransitionInProgress) return;
+
+                showTransitionInProgress = false;
+                window.clearTimeout(showTransitionTimeout);
+                showTransitionTimeout = 0;
+                showButtonIconFrame.removeEventListener("animationend", onShowButtonBounceEnd);
+                window.clearInterval(hideModeClockInterval);
+                document.body.classList.remove("aquarium-hide-mode");
+                window.InnerTideAndroid?.setHideMode(false);
+                hideButton.classList.remove("is-hiding");
+                hideButton.disabled = false;
+                hideButton.focus({ preventScroll: true });
+                window.setTimeout(() => {
+                    hideExitButton.classList.remove("is-showing");
+                    hideExitButton.hidden = true;
+                }, 400);
+            };
+            const onShowButtonBounceEnd = event => {
+                if (event.target !== showButtonIconFrame
+                    || event.animationName !== "aquarium-hide-show-button-bounce") return;
+                finishShowMode();
+            };
+
+            showButtonIconFrame.addEventListener("animationend", onShowButtonBounceEnd);
+            showTransitionTimeout = window.setTimeout(finishShowMode, 720);
         });
 
         actionsButton?.addEventListener("click", () => {
@@ -1503,6 +1580,7 @@ if (editorBtn && editorToolbar && editorCloseButton && editorLayerMenu && editor
     const editorLayerOptions = [...editorLayerMenu.querySelectorAll(".editor-layer-option")];
     const editorForegroundName = document.querySelector("#editorForegroundName");
     const editorInventoryTabs = editorInventoryPanel.querySelector(".editor-inventory-tabs");
+    const editorHideOtherLayersButton = document.querySelector("#aquariumHideButton");
     let editorInventoryCategory = "fish";
     const closeEditorInventoryMenu = () => setEditorInventoryOpen(false, false);
     function setEditorLayer(layer) {
@@ -1583,14 +1661,17 @@ if (editorBtn && editorToolbar && editorCloseButton && editorLayerMenu && editor
             tab.dataset.position = selected ? "center" : category === "fish" ? "right" : "left";
             tab.hidden = requiredCategory !== null && tab.dataset.category !== requiredCategory;
         });
-        editorInventoryPanel.querySelectorAll(".store-catalog").forEach(catalog => {
-            catalog.hidden = catalog.id !== `inventory${category[0].toUpperCase()}${category.slice(1)}`;
+        editorInventoryPanel.querySelectorAll(".editor-inventory-catalog-frame").forEach(frame => {
+            frame.hidden = frame.id !== `editorInventory${category[0].toUpperCase()}${category.slice(1)}Frame`;
         });
     }
 
     function setEditorInventoryOpen(open, restoreFocus = true) {
         editorInventoryOpen = open;
-        document.body.classList.toggle("editor-inventory-open", open);
+        if (open) {
+            document.body.classList.add("editor-inventory-open");
+            if (editorHideOtherLayersButton) editorHideOtherLayersButton.disabled = true;
+        }
         editorMoreItems.classList.toggle("is-open", open);
         if (open || restoreFocus) playAquariumMenuSound(open);
 
@@ -1620,6 +1701,8 @@ if (editorBtn && editorToolbar && editorCloseButton && editorLayerMenu && editor
                 editorInventoryHeading.hidden = true;
                 editorInventoryPanel.hidden = true;
                 editorInventoryBackdrop.hidden = true;
+                document.body.classList.remove("editor-inventory-open");
+                if (editorHideOtherLayersButton) editorHideOtherLayersButton.disabled = false;
             }
         }, 380);
         if (restoreFocus && editorOpen) editorMoreItems.focus();

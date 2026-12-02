@@ -61,7 +61,10 @@
             <link rel="stylesheet" href="~/css/@stylesheet" asp-append-version="true">
         }
         <link rel="stylesheet" href="~/css/site-common.css" asp-append-version="true">
-        <script src="~/js/color.js" asp-append-version="true" defer></script>
+        <link rel="stylesheet" href="~/css/help-popup.css" asp-append-version="true">
+        <script src="~/js/tools/color.js" asp-append-version="true" defer></script>
+        <script src="~/js/tools/custom-scrollbar.js" asp-append-version="true" defer></script>
+        <script src="~/js/help-popup.js" asp-append-version="true" defer></script>
         <script src="~/js/site.js" asp-append-version="true" defer></script>
         @foreach (var pageScript in ViewData["PageScripts"] as string[] ?? Array.Empty<string>()) {
             <script src="~/js/@pageScript" asp-append-version="true" defer></script>

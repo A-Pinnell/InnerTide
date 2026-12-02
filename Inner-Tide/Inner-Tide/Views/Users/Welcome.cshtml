@@ -4,6 +4,7 @@
     ViewData["PageScripts"] = new[] { "users-menu.js" };
     var userName = ViewData["UserName"] as string ?? "there";
     var dataWasCleared = TempData["ClearedUserData"] is true;
+    var setupQuizRequired = ViewData["SetupQuizRequired"] is true;
 }
 
 <body class="users-page onboarding-page">
@@ -14,6 +15,9 @@
                 <h1>Welcome to Inner Tide, @userName!</h1>
                 @if (dataWasCleared) {
                     <p class="onboarding-description">Your saved app data has been cleared. Your account is unchanged. Let's start fresh.</p>
+                }
+                @if (setupQuizRequired) {
+                    <p class="onboarding-setup-required" role="alert">Complete the setup quiz before accessing other pages.</p>
                 }
                 <p class="onboarding-description">
                     Inner Tide helps you build a calmer, more mindful routine with small daily tasks and reflection.

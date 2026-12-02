@@ -15,5 +15,9 @@ namespace Inner_Tide.ViewModels {
         public string Name { get; set; } = "";
 
         public string Sprite { get; set; } = "";
+
+        public bool IsLocked { get; set; }
+
+        public int? RequiredLevel { get; set; }
     }
 }
