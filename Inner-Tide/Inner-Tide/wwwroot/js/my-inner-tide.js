@@ -1,3 +1,8 @@
+const innerTideTaskMenuMusic = document.querySelector("#task-menu-music");
+if (innerTideTaskMenuMusic) {
+    window.resumeTaskMenuMusicHandoff(innerTideTaskMenuMusic);
+}
+
 const innerTideCategories = Array.from(document.querySelectorAll(".setup-results-category[data-category-name]"))
     .map(category => {
         const progress = category.querySelector(".setup-results-progress");
@@ -367,6 +372,7 @@ if (taskInnerTideLink) {
             event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
         event.preventDefault();
+        playSideNavigationSound("right");
         window.startTaskMenuExitTransition(new URL(taskInnerTideLink.href));
     });
 }

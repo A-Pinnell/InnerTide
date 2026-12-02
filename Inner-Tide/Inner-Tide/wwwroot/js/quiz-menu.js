@@ -16,6 +16,11 @@ document.querySelectorAll(".quiz-progress[data-progress]").forEach(progress => {
 });
 
 if (document.body.classList.contains("quiz-menu-page")) {
+    const quizMenuTaskMenuMusic = document.querySelector("#task-menu-music");
+    if (quizMenuTaskMenuMusic) {
+        window.resumeTaskMenuMusicHandoff(quizMenuTaskMenuMusic);
+    }
+
     if (sessionStorage.getItem("innerTide.taskToQuizTransition") === "true") {
         sessionStorage.removeItem("innerTide.taskToQuizTransition");
         const revealQuizMenu = () => {
@@ -157,7 +162,11 @@ if (document.body.classList.contains("quiz-menu-page")) {
             void transitionCard.offsetWidth;
             window.requestAnimationFrame(() => {
                 transitionCard.classList.add("is-expanded");
-                window.setTimeout(() => window.location.assign(destination), transitionDuration);
+                window.clearTaskMenuMusicHandoff();
+                Promise.all([
+                    fadeOutAudioPlayer(quizMenuTaskMenuMusic, transitionDuration),
+                    new Promise(resolve => window.setTimeout(resolve, transitionDuration))
+                ]).then(() => window.location.assign(destination));
             });
         });
     });
@@ -170,9 +179,8 @@ if (document.body.classList.contains("quiz-menu-page")) {
             const destination = new URL(link.href);
             if (link.classList.contains("nav-task")) {
                 destination.searchParams.set("from", "quiz");
-            } else {
-                playSideNavigationSound("right");
             }
+            playSideNavigationSound("right");
 
             const bounds = link.getBoundingClientRect();
             link.style.setProperty("--transition-top", `${bounds.top}px`);

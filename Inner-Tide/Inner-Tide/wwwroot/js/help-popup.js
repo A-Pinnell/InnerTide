@@ -75,6 +75,7 @@ window.initializeHelpPopup = function (popup) {
     function closeHelp() {
         if (popup.hidden || popup.classList.contains("is-closing")) return;
 
+        playAquariumMenuSound(false);
         popup.classList.add("is-closing");
         popup.addEventListener("animationend", finishClosing);
         closeFallbackTimeout = window.setTimeout(() => finishClosing(), 450);
@@ -84,8 +85,9 @@ window.initializeHelpPopup = function (popup) {
         const button = event.target instanceof Element
             ? event.target.closest(".help-button")
             : null;
-        if (!button || popup.classList.contains("is-closing")) return;
+        if (!button || !popup.hidden || popup.classList.contains("is-closing")) return;
 
+        playAquariumMenuSound(true);
         lastFocusedElement = button;
         mainWasInert = Boolean(main?.inert);
         updateGuideContent(button.classList.contains("aquarium-selector-help-button")

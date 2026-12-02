@@ -14,7 +14,11 @@ const aquariumListMusicPlayer = registerAudioPlayer(
     document.querySelector("#aquarium-list-music"),
     "music"
 );
-if (taskMenuMusicPlayer) {
+const musicCreditsButton = document.querySelector("#musicCreditsButton");
+const musicCreditsDialog = document.querySelector("#musicCreditsDialog");
+const musicCreditsCloseButton = document.querySelector("#musicCreditsCloseButton");
+const musicCreditAudios = Array.from(musicCreditsDialog.querySelectorAll(".music-credit-audio"));
+if (taskMenuMusicPlayer && !window.resumeTaskMenuMusicHandoff(taskMenuMusicPlayer)) {
     let taskMenuMusicStartPending = false;
     const removeTaskMenuMusicStartListeners = () => {
         document.removeEventListener("pointerdown", startTaskMenuMusic);
@@ -640,6 +644,84 @@ if (gameShell) {
     creditsButton.addEventListener("click", () => setInfoPanel(activeInfoPanel === "credits" ? null : "credits"));
     optionsCloseButton.addEventListener("click", () => setInfoPanel(null));
     creditsCloseButton.addEventListener("click", () => setInfoPanel(null));
+    musicCreditAudios.forEach(audio => registerAudioPlayer(audio, "music"));
+    musicCreditsDialog.querySelectorAll(".music-credit-track").forEach(track => {
+        const audio = track.querySelector(".music-credit-audio");
+        const button = track.querySelector(".music-credit-play");
+        const playIcon = button.querySelector(".music-credit-play-icon");
+        const playLabel = button.querySelector(".music-credit-play-label");
+        const progress = track.querySelector(".music-credit-progress > span");
+        const status = track.querySelector(".music-credit-preview-status");
+        const title = track.querySelector(".music-credit-track-info strong").textContent;
+
+        const updateButton = () => {
+            const isPlaying = !audio.paused;
+            button.setAttribute("aria-pressed", String(isPlaying));
+            playIcon.textContent = isPlaying ? "Ⅱ" : "▶";
+            playLabel.textContent = isPlaying ? "Pause preview" : "30s preview";
+        };
+
+        audio.addEventListener("play", updateButton);
+        audio.addEventListener("pause", updateButton);
+        audio.addEventListener("ended", () => {
+            audio.currentTime = 0;
+            progress.style.width = "0%";
+        });
+        audio.addEventListener("timeupdate", () => {
+            progress.style.width = `${Math.min(audio.currentTime / 30, 1) * 100}%`;
+            if (audio.currentTime >= 30) {
+                audio.pause();
+                audio.currentTime = 0;
+                progress.style.width = "0%";
+            }
+        });
+        audio.addEventListener("error", () => {
+            status.textContent = "Preview unavailable.";
+            console.error(`Unable to load music preview "${title}".`, audio.error);
+        });
+        button.addEventListener("click", () => {
+            status.textContent = "";
+            if (!audio.paused) {
+                audio.pause();
+                return;
+            }
+
+            musicCreditAudios.forEach(otherAudio => {
+                if (otherAudio !== audio) otherAudio.pause();
+            });
+            audio.play().catch(error => {
+                status.textContent = "Preview unavailable.";
+                console.error(`Unable to play music preview "${title}".`, error);
+            });
+        });
+    });
+    let musicPlayersToResume = [];
+    musicCreditsButton.addEventListener("click", () => {
+        musicPlayersToResume = [taskMenuMusicPlayer, aquariumListMusicPlayer]
+            .filter(player => player && !player.paused);
+        musicPlayersToResume.forEach(player => player.pause());
+        musicCreditsDialog.showModal();
+    });
+    musicCreditsCloseButton.addEventListener("click", () => musicCreditsDialog.close());
+    musicCreditsDialog.addEventListener("keydown", event => {
+        if (event.key === "Escape") event.stopPropagation();
+    });
+    musicCreditsDialog.addEventListener("click", event => {
+        if (event.target === musicCreditsDialog) musicCreditsDialog.close();
+    });
+    musicCreditsDialog.addEventListener("close", () => {
+        musicCreditAudios.forEach(audio => {
+            audio.pause();
+            if (audio.readyState > 0) audio.currentTime = 0;
+            audio.closest(".music-credit-track").querySelector(".music-credit-progress > span").style.width = "0%";
+        });
+        musicPlayersToResume.forEach(player => {
+            player.play().catch(error => {
+                console.error("Unable to resume task menu music after closing music credits.", error);
+            });
+        });
+        musicPlayersToResume = [];
+    });
     optionsPanel.querySelectorAll("details").forEach(details => {
         details.addEventListener("toggle", () => playAquariumMenuSound(details.open));
     });
@@ -1659,6 +1741,7 @@ if (signOutButton && signOutDialog && cancelSignOutButton) {
 }
 
 window.startTaskMenuExitTransition = function (destination) {
+    window.saveTaskMenuMusicHandoff(taskMenuMusicPlayer);
     document.documentElement.classList.add("task-quiz-transition-exiting");
     document.body.classList.add("task-quiz-transition-exiting");
     window.setTimeout(() => window.location.assign(destination.href), 1500);

@@ -1175,6 +1175,7 @@ if (document.body.classList.contains("aquarium-page")) {
     }
 
     function exitFeedingMode() {
+        playAquariumMenuSound(false);
         document.body.classList.remove("aquarium-feeding-mode");
         heldFeedingPelletType = null;
         dropFeedingPellet = null;
@@ -1295,6 +1296,7 @@ if (document.body.classList.contains("aquarium-page")) {
                 throw new Error("Cannot animate aquarium hide mode because its icon is missing.");
             }
 
+            playSideNavigationSound("right");
             hideTransitionInProgress = true;
             hideButton.disabled = true;
             hideButton.classList.add("is-hiding");
@@ -1351,6 +1353,7 @@ if (document.body.classList.contains("aquarium-page")) {
                 throw new Error("Cannot animate aquarium show mode because its icon is missing.");
             }
 
+            playSideNavigationSound("left");
             showTransitionInProgress = true;
             hideExitButton.classList.add("is-showing");
             if (restoreAndroidFullscreenAfterHide) {
@@ -1392,6 +1395,7 @@ if (document.body.classList.contains("aquarium-page")) {
             if (document.body.classList.contains("editor-mode") || !feedingControls) return;
             if (document.body.classList.contains("aquarium-feeding-mode")) return;
             closeActiveAquariumMenu?.();
+            playAquariumMenuSound(true);
             document.body.classList.add("aquarium-feeding-mode");
             hideExitButton.hidden = false;
             const icon = hideExitButton.querySelector(".aquarium-icon-frame img");

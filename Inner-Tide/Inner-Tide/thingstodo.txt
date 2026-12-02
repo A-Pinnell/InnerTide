@@ -1,7 +1,0 @@
-- Aquarium Editor
-- Polish
-
-- improve css on regenerate tasks
-- improve css on aquarium menu
-
-- (if time) stylize account settings better

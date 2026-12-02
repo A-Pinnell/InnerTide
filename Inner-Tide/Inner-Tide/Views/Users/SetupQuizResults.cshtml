@@ -11,6 +11,10 @@
         : new[] { "tools/setup-results.js" };
 }
 
+@if (isMyInnerTide) {
+    <audio id="task-menu-music" src="/music/taskMenu.mp3" loop preload="auto"></audio>
+}
+
 <main class="setup-results-page">
     <div class="setup-results-layout @(isMyInnerTide ? "setup-results-layout-scrollable" : "")">
         <section class="setup-results-card">
