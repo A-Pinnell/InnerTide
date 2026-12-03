@@ -647,6 +647,19 @@ function initializeVolumeSlider(slider, output, type, volume) {
 initializeVolumeSlider(musicVolumeSlider, musicVolumeValue, "music", musicVolume);
 initializeVolumeSlider(sfxVolumeSlider, sfxVolumeValue, "sfx", sfxVolume);
 
+function closeAccountEditDialog(dialog) {
+    if (!dialog.open || dialog.classList.contains("is-closing")) return;
+
+    playElementsTransitionSound("out");
+    dialog.classList.add("is-closing");
+    const finishClosing = event => {
+        if (event.target !== dialog || event.animationName !== "account-edit-dialog-out") return;
+        dialog.removeEventListener("animationend", finishClosing);
+        dialog.close();
+    };
+    dialog.addEventListener("animationend", finishClosing);
+}
+
 document.querySelectorAll("[data-account-edit-dialog]").forEach(button => {
     const dialogId = button.dataset.accountEditDialog;
     const dialog = dialogId ? document.getElementById(dialogId) : null;
@@ -655,6 +668,7 @@ document.querySelectorAll("[data-account-edit-dialog]").forEach(button => {
     }
 
     button.addEventListener("click", () => {
+        playElementsTransitionSound("in");
         dialog.querySelector("form")?.reset();
         dialog.querySelectorAll(".account-edit-message").forEach(status => { status.textContent = ""; });
         dialog.showModal();
@@ -662,11 +676,16 @@ document.querySelectorAll("[data-account-edit-dialog]").forEach(button => {
             || dialog.querySelector('input[name^="New"]'))?.focus();
     });
     dialog.querySelectorAll(".account-edit-close").forEach(closeButton => {
-        closeButton.addEventListener("click", () => dialog.close());
+        closeButton.addEventListener("click", () => closeAccountEditDialog(dialog));
     });
     dialog.addEventListener("click", event => {
-        if (event.target === dialog) dialog.close();
+        if (event.target === dialog) closeAccountEditDialog(dialog);
     });
+    dialog.addEventListener("cancel", event => {
+        event.preventDefault();
+        closeAccountEditDialog(dialog);
+    });
+    dialog.addEventListener("close", () => dialog.classList.remove("is-closing"));
 });
 
 const emailEditDialog = document.querySelector("#emailEditDialog");
@@ -796,7 +815,7 @@ if (emailEditDialog && emailChangeVerificationDialog) {
             verificationCodeInput.value = "";
             emailChangeForm.reset();
             emailChangeVerificationDialog.close();
-            emailEditDialog.close();
+            closeAccountEditDialog(emailEditDialog);
         } catch (error) {
             console.error("Could not verify the new email address.", error);
             setVerificationStatus("We couldn't verify the code. Check your connection and try again.");
@@ -1880,6 +1899,7 @@ document.addEventListener("click", event => {
     if (document.body.classList.contains("journal-menu-page") && link.closest("#createJournalButton")) {
         event.preventDefault();
         if (document.body.classList.contains("journal-to-create-exiting")) return;
+        playSideNavigationSound("right");
 
         const journalHeading = document.querySelector("#journalH1");
         if (!(journalHeading instanceof HTMLElement)) {
@@ -1899,6 +1919,7 @@ document.addEventListener("click", event => {
     if (document.body.classList.contains("journal-create-page") && link.closest("#backArrowJournal")) {
         event.preventDefault();
         if (document.body.classList.contains("journal-create-exiting")) return;
+        playSideNavigationSound("left");
 
         const journalHeading = document.querySelector("#journalH1");
         if (!(journalHeading instanceof HTMLElement)) {
@@ -1919,6 +1940,7 @@ document.addEventListener("click", event => {
         event.preventDefault();
         destination.searchParams.set("from", "journal");
         if (document.body.classList.contains("journal-aquarium-exiting")) return;
+        playSideNavigationSound("left");
         const duration = 850;
         const journalBackgroundPosition = getComputedStyle(document.body).backgroundPosition;
         document.body.style.animation = "none";

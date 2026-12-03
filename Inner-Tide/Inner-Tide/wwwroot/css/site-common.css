@@ -1,3 +1,17 @@
+body,
+body * {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+input,
+textarea,
+[contenteditable="true"],
+[contenteditable=""] {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
 body.setup-quiz-page {
     background: #071b36 url("../backgrounds/Login.png") center / cover no-repeat fixed;
 }

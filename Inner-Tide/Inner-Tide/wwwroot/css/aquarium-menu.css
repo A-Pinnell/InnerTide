@@ -2560,6 +2560,10 @@ object-fit: cover;
     visibility: visible;
 }
 
+.aquarium-page.editor-mode[data-editor-layer-type="fish"] #fishContainer {
+    touch-action: none;
+}
+
 .aquarium-page.editor-mode:not([data-editor-layer-type="fish"]) #fishContainer {
     pointer-events: none;
 }

@@ -1312,11 +1312,19 @@ if (gameShell) {
                     aquariumEntries[createdAquariumCount - 1]?.completionPercentage ?? 0
                 );
                 const progressToUnlock = Math.max(0, 100 - previousAquariumCompletion);
-                completion.textContent = entry
-                    ? `${entry.completionPercentage}% complete`
-                    : canCreateNextAquarium
-                    ? "Ready to create"
-                    : `${progressToUnlock}% to go on Aquarium ${createdAquariumCount}`;
+                if (entry) {
+                    const percentage = document.createElement("span");
+                    percentage.className = "aquarium-preview-completion-percent";
+                    percentage.textContent = `${entry.completionPercentage}%`;
+                    completion.append(percentage, " complete");
+                } else if (canCreateNextAquarium) {
+                    completion.textContent = "Ready to create";
+                } else {
+                    const percentage = document.createElement("span");
+                    percentage.className = "aquarium-preview-completion-percent";
+                    percentage.textContent = `${progressToUnlock}%`;
+                    completion.append(percentage, ` to go on Aquarium ${createdAquariumCount}`);
+                }
                 tank.append(backgroundLayer, lifeLayer, waterline, previewState);
                 details.append(aquariumLabel, completion);
                 preview.append(tank, shelf, details);
@@ -1433,6 +1441,41 @@ if (gameShell) {
                 selectedNumberButton.scrollIntoView({ behavior: "auto", block: "nearest" });
             }
         }
+
+        let lastAquariumListScrollSoundAt = 0;
+        function playAquariumListScrollSound(direction) {
+            if (aquariumSelector.hidden) return;
+
+            const maxScrollTop = aquariumSelectorStage.scrollHeight - aquariumSelectorStage.clientHeight;
+            const canScroll = direction < 0
+                ? aquariumSelectorStage.scrollTop > 0
+                : aquariumSelectorStage.scrollTop < maxScrollTop;
+            const now = performance.now();
+            if (!canScroll || now - lastAquariumListScrollSoundAt < 180) return;
+
+            lastAquariumListScrollSoundAt = now;
+            playSideNavigationSound(direction < 0 ? "left" : "right");
+        }
+
+        aquariumSelectorStage.addEventListener("wheel", event => {
+            if (event.deltaY !== 0) playAquariumListScrollSound(Math.sign(event.deltaY));
+        }, { passive: true });
+
+        let aquariumStageTouchY = null;
+        aquariumSelectorStage.addEventListener("touchstart", event => {
+            aquariumStageTouchY = event.touches[0]?.clientY ?? null;
+        }, { passive: true });
+        aquariumSelectorStage.addEventListener("touchmove", event => {
+            const touchY = event.touches[0]?.clientY;
+            if (touchY === undefined || aquariumStageTouchY === null) return;
+
+            const scrollDirection = aquariumStageTouchY - touchY;
+            if (Math.abs(scrollDirection) < 8) return;
+            aquariumStageTouchY = touchY;
+            playAquariumListScrollSound(Math.sign(scrollDirection));
+        }, { passive: true });
+        aquariumSelectorStage.addEventListener("touchend", () => { aquariumStageTouchY = null; }, { passive: true });
+        aquariumSelectorStage.addEventListener("touchcancel", () => { aquariumStageTouchY = null; }, { passive: true });
 
         aquariumSelectorStage.addEventListener("scroll", () => {
             if (aquariumScrollSyncFrame) return;
@@ -1732,12 +1775,18 @@ const signOutDialog = document.querySelector("#signOutDialog");
 const cancelSignOutButton = document.querySelector("#cancelSignOutButton");
 
 if (signOutButton && signOutDialog && cancelSignOutButton) {
-    signOutButton.addEventListener("click", () => signOutDialog.showModal());
+    signOutButton.addEventListener("click", () => {
+        playElementsTransitionSound("in");
+        signOutDialog.showModal();
+    });
     cancelSignOutButton.addEventListener("click", () => signOutDialog.close());
     signOutDialog.addEventListener("click", event => {
         if (event.target === signOutDialog) signOutDialog.close();
     });
-    signOutDialog.addEventListener("close", () => signOutButton.focus({ preventScroll: true }));
+    signOutDialog.addEventListener("close", () => {
+        playElementsTransitionSound("out");
+        signOutButton.focus({ preventScroll: true });
+    });
 }
 
 window.startTaskMenuExitTransition = function (destination) {
