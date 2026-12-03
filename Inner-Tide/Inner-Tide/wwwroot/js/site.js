@@ -1258,7 +1258,7 @@ if (regenerateTasksButton) {
     const regenerateTasksDialog = document.querySelector("#regenerateTasksDialog");
     const regenerateTasksCoinLayer = document.querySelector("#regenerateTasksCoinLayer");
     const regenerateTasksBackdrop = document.querySelector("#regenerateTasksBackdrop");
-    const regenerateTasksCancel = document.querySelector("#regenerateTasksCancel");
+    const regenerateTasksClose = document.querySelector("#regenerateTasksClose, #regenerateTasksCancel");
     const regenerationChoices = Array.from(document.querySelectorAll(".task-regeneration-choice"));
     let regenerationInProgress = false;
     const taskRegenerationCounts = {
@@ -1279,7 +1279,7 @@ if (regenerateTasksButton) {
 
     if (!regenerateTasksForm || !taskRequestVerificationToken || !regenerateUrl ||
         !regenerateTasksStatus || !regenerateTasksDialog || !regenerateTasksCoinLayer || !regenerateTasksBackdrop ||
-        !regenerateTasksCancel || regenerationChoices.length !== 3) {
+        !regenerateTasksClose || regenerationChoices.length !== 3) {
         throw new Error("Task regeneration requires its URL, verification token, dialog, and status message.");
     }
 
@@ -1367,7 +1367,7 @@ if (regenerateTasksButton) {
         regenerationChoices.forEach(choice => {
             choice.disabled = true;
         });
-        regenerateTasksCancel.disabled = true;
+        regenerateTasksClose.disabled = true;
         regenerationInProgress = true;
         regenerateTasksStatus.hidden = true;
         regenerateTasksStatus.textContent = "";
@@ -1454,7 +1454,7 @@ if (regenerateTasksButton) {
             regenerationChoices.forEach(choice => {
                 choice.disabled = false;
             });
-            regenerateTasksCancel.disabled = false;
+            regenerateTasksClose.disabled = false;
             regenerationInProgress = false;
         }
     }
@@ -1472,8 +1472,8 @@ if (regenerateTasksButton) {
             void regenerateTasks(choice.dataset.regenerationPeriod, choice);
         });
     });
-    regenerateTasksCancel.addEventListener("click", () => {
-        regenerateTasksDialog.close();
+    regenerateTasksClose.addEventListener("click", () => {
+        if (!regenerationInProgress) void closeRegenerationDialogWithAnimation();
     });
 }
 

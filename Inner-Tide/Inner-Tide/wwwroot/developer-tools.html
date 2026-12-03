@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
 </head>
 <body>
-<div class="developer-tools" id="developerTools" hidden>
+<dialog class="developer-tools" id="developerTools">
     <section class="developer-tools-panel">
         <div class="developer-tools-heading">
             <h2>Developer Tools</h2>
@@ -31,6 +31,14 @@
                         <button class="developer-tool-action" type="submit">Set Coins</button>
                     </div>
                 </form>
+            </section>
+            <section class="developer-tool-section" id="developerRegistrationCodeSection" hidden>
+                <h3>Registration</h3>
+                <p>Latest emailed verification code: <output id="developerRegistrationCode" aria-live="polite">No code sent yet.</output></p>
+            </section>
+            <section class="developer-tool-section" id="developerResetRegistrationSection" hidden>
+                <h3>Account</h3>
+                <button class="developer-tool-action" id="developerResetToRegistration" type="button">Reset to Register Screen</button>
             </section>
         </div>
 
@@ -90,16 +98,14 @@
         </div>
 
         <div class="developer-tool-category-content" data-dev-category-content="quizzes" hidden>
+            <section class="developer-tool-section" id="developerAutoCompleteQuizTools" hidden>
+                <h3>Current Quiz</h3>
+                <button class="developer-tool-action" id="developerAutoCompleteQuiz" type="button">Auto-complete with Random Answers</button>
+            </section>
+
             <section class="developer-tool-section" id="developerAdditionalQuizTools">
                 <h3>Additional Quizzes</h3>
                 <button class="developer-tool-action" id="developerResetAdditionalQuizQuestions" type="button">Reset All Additional Quiz Questions</button>
-            </section>
-
-            <section class="developer-tool-section" id="developerSetupQuizTools" hidden>
-                <h3>Setup Quiz</h3>
-                <form id="developerSkipSetupQuizForm" method="post" action="/Users/SkipSetupQuiz">
-                    <button class="developer-tool-action" type="submit">Skip with Random Answers</button>
-                </form>
             </section>
         </div>
 
@@ -137,23 +143,34 @@
             </section>
         </div>
     </section>
-</div>
+</dialog>
 
 <style>
-    .developer-tools[hidden] {
+    .developer-tools:not([open]) {
         display: none;
     }
 
     .developer-tools {
         position: fixed;
-        z-index: 1000;
+        z-index: 2147483647;
         inset: 0;
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        border: 0;
         display: grid;
         place-items: center;
         padding: 18px;
         background: rgba(5, 24, 46, .72);
         backdrop-filter: blur(5px);
         font-family: Arial, sans-serif;
+        box-sizing: border-box;
+    }
+
+    .developer-tools::backdrop {
+        background: transparent;
     }
 
     .developer-tools-panel {
@@ -214,6 +231,10 @@
     }
 
     .developer-tool-category-content[hidden] {
+        display: none;
+    }
+
+    .developer-tool-category[hidden] {
         display: none;
     }
 
@@ -301,6 +322,10 @@
         gap: 12px;
         padding: 16px;
         background: rgba(255,255,255,.1);
+    }
+
+    .developer-tool-section[hidden] {
+        display: none;
     }
 
     .developer-tool-section h3 {
@@ -452,29 +477,42 @@
         const levelRewardPreviews = document.querySelector("#developerLevelRewardPreviews");
         const categoryTabs = [...panel.querySelectorAll("[data-dev-category]")];
         const categoryContents = [...panel.querySelectorAll("[data-dev-category-content]")];
+        const isUsersPage = document.body.classList.contains("users-page");
+        const isRegistrationPage = isUsersPage && !document.body.classList.contains("onboarding-page");
+        const isWelcomePage = document.body.classList.contains("onboarding-page");
+        const registrationCodeSection = document.querySelector("#developerRegistrationCodeSection");
+        const registrationCodeDisplay = document.querySelector("#developerRegistrationCode");
+        const resetRegistrationSection = document.querySelector("#developerResetRegistrationSection");
+        const resetRegistrationButton = document.querySelector("#developerResetToRegistration");
+        if (registrationCodeSection) registrationCodeSection.hidden = !isRegistrationPage;
+        if (resetRegistrationSection) resetRegistrationSection.hidden = !isWelcomePage;
+        if (isUsersPage) {
+            categoryTabs.forEach(tab => {
+                const isGeneral = tab.dataset.devCategory === "general";
+                tab.classList.toggle("active", isGeneral);
+                if (isRegistrationPage) tab.hidden = !isGeneral;
+            });
+            categoryContents.forEach(content => {
+                content.hidden = content.dataset.devCategoryContent !== "general";
+            });
+        }
+        if (registrationCodeDisplay && typeof window.innerTideDeveloperRegistrationCode === "string") {
+            registrationCodeDisplay.textContent = window.innerTideDeveloperRegistrationCode;
+        }
+        window.addEventListener("innerTide:registration-code-sent", event => {
+            const code = event.detail?.code;
+            if (registrationCodeDisplay && typeof code === "string" && /^\d{4}$/.test(code)) {
+                registrationCodeDisplay.textContent = code;
+            }
+        });
         const inventoryTabs = [...panel.querySelectorAll("[data-inventory-category]")];
         const csrfToken = document.querySelector('#developerToolsHost input[name="__RequestVerificationToken"]')?.value;
-        const setupQuizTools = document.querySelector("#developerSetupQuizTools");
-        const skipSetupQuizForm = document.querySelector("#developerSkipSetupQuizForm");
-        if (document.body.classList.contains("setup-quiz-page")) {
-            setupQuizTools.hidden = false;
-            if (!csrfToken) {
-                skipSetupQuizForm.querySelector("button").disabled = true;
-                throw new Error("The setup quiz skip action is missing its security token.");
-            }
-
-            const tokenInput = document.createElement("input");
-            tokenInput.type = "hidden";
-            tokenInput.name = "__RequestVerificationToken";
-            tokenInput.value = csrfToken;
-            skipSetupQuizForm.append(tokenInput);
-            skipSetupQuizForm.addEventListener("submit", event => {
-                if (!window.confirm("Skip the setup quiz using random answers and view your Inner Tide results?")) {
-                    event.preventDefault();
-                }
-            });
+        const autoCompleteQuizTools = document.querySelector("#developerAutoCompleteQuizTools");
+        const autoCompleteQuizButton = document.querySelector("#developerAutoCompleteQuiz");
+        if (document.querySelector(".question-screen")) {
+            autoCompleteQuizTools.hidden = false;
         } else {
-            setupQuizTools.remove();
+            autoCompleteQuizTools.remove();
         }
         const inventoryData = {
             fish: { catalog: [], owned: [], endpoint: "/DeveloperTools/SetFish" },
@@ -492,6 +530,28 @@
             status.classList.toggle("has-error", isError);
         }
 
+        autoCompleteQuizButton.addEventListener("click", async () => {
+            if (typeof window.autoCompleteCurrentQuiz !== "function") {
+                setDeveloperStatus("The current quiz cannot be auto-completed on this page.", true);
+                return;
+            }
+
+            autoCompleteQuizButton.disabled = true;
+            let completed = false;
+            try {
+                completed = await window.autoCompleteCurrentQuiz();
+                setDeveloperStatus(completed
+                    ? "The current quiz was completed with random answers."
+                    : "Auto-completion stopped because an answer could not be saved.",
+                !completed);
+            } catch (error) {
+                console.error(error);
+                setDeveloperStatus(error.message, true);
+            } finally {
+                autoCompleteQuizButton.disabled = completed;
+            }
+        });
+
         categoryTabs.forEach(tab => {
             tab.addEventListener("click", () => {
                 const category = tab.dataset.devCategory;
@@ -506,7 +566,7 @@
         });
 
         function closeDeveloperTools() {
-            panel.hidden = true;
+            if (panel.open) panel.close();
             typedCharacters = "";
         }
 
@@ -795,12 +855,12 @@
         }
 
         document.addEventListener("keydown", event => {
-            if (event.key === "Escape" && !panel.hidden) {
+            if (event.key === "Escape" && panel.open) {
                 closeDeveloperTools();
                 return;
             }
 
-            if (panel.hidden && !event.ctrlKey && !event.altKey && !event.metaKey &&
+            if (!panel.open && !event.ctrlKey && !event.altKey && !event.metaKey &&
                 !(event.target instanceof HTMLElement && (
                     event.target.isContentEditable ||
                     ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName)
@@ -808,12 +868,16 @@
                 if (/^[a-z]$/i.test(event.key)) {
                     typedCharacters = (typedCharacters + event.key.toLowerCase()).slice(-3);
                     if (typedCharacters === "dev") {
-                        panel.hidden = false;
+                        panel.showModal();
                         document.querySelector("#developerCoinAmount").value = coinCount?.textContent.trim() || "0";
-                        loadDeveloperToolsData().catch(error => {
-                            console.error(error);
-                            setDeveloperStatus(error.message, true);
-                        });
+                        if (isRegistrationPage) {
+                            setDeveloperStatus("Registration tools ready.");
+                        } else {
+                            loadDeveloperToolsData().catch(error => {
+                                console.error(error);
+                                setDeveloperStatus(error.message, true);
+                            });
+                        }
                     }
                 } else {
                     typedCharacters = "";
@@ -824,6 +888,24 @@
         closeButton.addEventListener("click", closeDeveloperTools);
         panel.addEventListener("click", event => {
             if (event.target === panel) closeDeveloperTools();
+        });
+
+        resetRegistrationButton.addEventListener("click", async () => {
+            resetRegistrationButton.disabled = true;
+            try {
+                const response = await postDeveloperAction("/DeveloperTools/ResetToRegistration");
+                const result = await response.json();
+                if (typeof result.redirectUrl !== "string") {
+                    throw new Error("The registration reset response did not contain a destination.");
+                }
+
+                window.location.assign(result.redirectUrl);
+            } catch (error) {
+                console.error(error);
+                setDeveloperStatus(error.message, true);
+            } finally {
+                resetRegistrationButton.disabled = false;
+            }
         });
 
         document.querySelector("#developerResetTasks").addEventListener("click", async () => {

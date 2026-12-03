@@ -7,7 +7,7 @@
     var setupQuizRequired = ViewData["SetupQuizRequired"] is true;
 }
 
-<body class="users-page onboarding-page">
+<body class="users-page onboarding-page @(ViewData["AuthTransitionArrival"] is true ? "auth-transition-arrival" : "")">
     <audio id="welcome-music" src="../music/Welcome.mp3" autoplay loop preload="auto"></audio>
     <main class="users-shell onboarding-shell">
         <section class="onboarding-content">
@@ -28,17 +28,23 @@
                     <div class="onboarding-carousel-track">
                         <div class="onboarding-carousel-group">
                             <img src="~/backgrounds/TaskMenu.png">
-                            <img src="~/backgrounds/Aquarium_1.png">
                             <img src="~/backgrounds/QuizMenu.png">
+                            <img src="~/backgrounds/Aquarium_1.png">
+                            <img src="~/backgrounds/Aquarium_2.png">
                             <img src="~/backgrounds/Aquarium_3.png">
+                            <img src="~/backgrounds/Aquarium_4.png">
                             <img src="~/backgrounds/Aquarium_5.png">
+                            <img src="~/backgrounds/list.png">
                         </div>
                         <div class="onboarding-carousel-group">
-                            <img src="~/backgrounds/TaskMenu.png" alt="">
-                            <img src="~/backgrounds/Aquarium_1.png" alt="">
-                            <img src="~/backgrounds/QuizMenu.png" alt="">
-                            <img src="~/backgrounds/Aquarium_3.png" alt="">
-                            <img src="~/backgrounds/Aquarium_5.png" alt="">
+                            <img src="~/backgrounds/TaskMenu.png">
+                            <img src="~/backgrounds/QuizMenu.png">
+                            <img src="~/backgrounds/Aquarium_1.png">
+                            <img src="~/backgrounds/Aquarium_2.png">
+                            <img src="~/backgrounds/Aquarium_3.png">
+                            <img src="~/backgrounds/Aquarium_4.png">
+                            <img src="~/backgrounds/Aquarium_5.png">
+                            <img src="~/backgrounds/list.png">
                         </div>
                     </div>
                 </section>
@@ -55,5 +61,12 @@
                 <p class="onboarding-setup-description">Answer a few questions about how you have been feeling. It only takes a moment.</p>
             </form>
         </section>
+        <footer class="users-footer">
+            <span>Dive In.</span>
+            <img src="../img/innertide_logo.png" alt="InnerTide">
+        </footer>
     </main>
+    <environment include="Development">
+        @await Html.PartialAsync("_DeveloperTools")
+    </environment>
 </body>

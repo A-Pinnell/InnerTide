@@ -3,6 +3,7 @@ using Inner_Tide.Data;
 using Inner_Tide.Models;
 using Inner_Tide.Services;
 using Inner_Tide.ViewModels;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -26,6 +27,7 @@ namespace Inner_Tide.Controllers {
         private readonly LevelRewardUnlockSettings _levelRewardUnlockSettings;
         private readonly IEmailService emailService;
         private readonly IDistributedCache distributedCache;
+        private readonly IWebHostEnvironment _environment;
         private readonly IDataProtector registrationCodeProtector;
         private readonly IDataProtector emailChangeCodeProtector;
         private readonly IDataProtector passwordResetCodeProtector;
@@ -47,7 +49,8 @@ namespace Inner_Tide.Controllers {
             LevelRewardUnlockSettings levelRewardUnlockSettings,
             IEmailService emailService,
             IDistributedCache distributedCache,
-            IDataProtectionProvider dataProtectionProvider) {
+            IDataProtectionProvider dataProtectionProvider,
+            IWebHostEnvironment environment) {
             this.signInManager = signInManager;
             this.userManager = userManager;
             _context = context;
@@ -56,6 +59,7 @@ namespace Inner_Tide.Controllers {
             _levelRewardUnlockSettings = levelRewardUnlockSettings;
             this.emailService = emailService;
             this.distributedCache = distributedCache;
+            _environment = environment;
             registrationCodeProtector = dataProtectionProvider.CreateProtector("InnerTide.RegistrationCode.v1");
             emailChangeCodeProtector = dataProtectionProvider.CreateProtector("InnerTide.EmailChangeCode.v1");
             passwordResetCodeProtector = dataProtectionProvider.CreateProtector("InnerTide.PasswordResetCode.v1");
@@ -84,25 +88,32 @@ namespace Inner_Tide.Controllers {
             var duplicateEmail = await userManager.FindByEmailAsync(user.Email);
             var duplicateUsername = await userManager.FindByNameAsync(user.UserName);
 
-            if (duplicateEmail != null && duplicateUsername != null) {
-                ModelState.AddModelError("Register.Email", "Email and Username are Already in use");
-                return RegistrationFailure(model);
-            }
             if (duplicateEmail != null) {
-
-                ModelState.AddModelError("Register.Email", "Email is Already in use");
-                return RegistrationFailure(model);
-
-            } else if (duplicateUsername != null) {
-
-                ModelState.AddModelError("Register.UserName", "Username is Already in use");
-                return RegistrationFailure(model);
+                ModelState.AddModelError("Register.Email", "Email is already in use.");
+            }
+            if (duplicateUsername != null) {
+                ModelState.AddModelError("Register.UserName", "Username is already in use.");
             }
 
             var candidateUser = new User {
                 UserName = user.UserName,
                 Email = user.Email,
             };
+
+            foreach (var userValidator in userManager.UserValidators) {
+                var validationResult = await userValidator.ValidateAsync(userManager, candidateUser);
+                foreach (var error in validationResult.Errors) {
+                    if ((error.Code == "DuplicateEmail" && duplicateEmail != null)
+                        || (error.Code == "DuplicateUserName" && duplicateUsername != null)) {
+                        continue;
+                    }
+
+                    var field = error.Code is "InvalidEmail" or "DuplicateEmail"
+                        ? "Register.Email"
+                        : "Register.UserName";
+                    ModelState.AddModelError(field, error.Description);
+                }
+            }
 
             foreach (var passwordValidator in userManager.PasswordValidators) {
                 var validationResult = await passwordValidator.ValidateAsync(userManager, candidateUser, user.Password);
@@ -162,11 +173,24 @@ namespace Inner_Tide.Controllers {
             }
 
             if (IsAjaxRequest()) {
+                if (_environment.IsDevelopment()) {
+                    return Json(new {
+                        success = true,
+                        email = user.Email,
+                        challengeId,
+                        developmentCode = pendingRegistration.Code
+                    });
+                }
+
                 return Json(new {
                     success = true,
                     email = user.Email,
                     challengeId
                 });
+            }
+
+            if (_environment.IsDevelopment()) {
+                ViewData["DevelopmentRegistrationCode"] = pendingRegistration.Code;
             }
 
             return ShowRegistrationCode(user.Email, user.UserName, challengeId);
@@ -227,6 +251,14 @@ namespace Inner_Tide.Controllers {
                 return StatusCode(StatusCodes.Status502BadGateway, new {
                     success = false,
                     message = $"We couldn't resend the verification code. {exception.Message}"
+                });
+            }
+
+            if (_environment.IsDevelopment()) {
+                return Json(new {
+                    success = true,
+                    message = "We sent another verification code to your email.",
+                    developmentCode = pendingRegistration.Code
                 });
             }
 
@@ -326,6 +358,12 @@ namespace Inner_Tide.Controllers {
             await distributedCache.RemoveAsync(pendingKey, HttpContext.RequestAborted);
             await distributedCache.RemoveAsync(emailCacheKey, HttpContext.RequestAborted);
             if (!createResult.Succeeded) {
+                if (IsAjaxRequest()) {
+                    return BadRequest(new {
+                        message = string.Join(" ", createResult.Errors.Select(error => error.Description))
+                    });
+                }
+
                 foreach (var error in createResult.Errors) {
                     ModelState.AddModelError("Register.UserName", error.Description);
                 }
@@ -343,7 +381,14 @@ namespace Inner_Tide.Controllers {
             });
             await _context.SaveChangesAsync();
             await signInManager.SignInAsync(newUser, isPersistent: false);
-            return RedirectToAction(nameof(Welcome));
+            if (IsAjaxRequest()) {
+                return Json(new {
+                    success = true,
+                    redirectUrl = Url.Action(nameof(Welcome), new { authTransition = true })
+                });
+            }
+
+            return RedirectToAction(nameof(Welcome), new { authTransition = true });
         }
 
         private IActionResult ShowRegistrationCode(
@@ -351,6 +396,12 @@ namespace Inner_Tide.Controllers {
             string userName,
             string challengeId,
             string? errorMessage = null) {
+            if (IsAjaxRequest()) {
+                return BadRequest(new {
+                    message = errorMessage ?? "The registration verification could not be completed."
+                });
+            }
+
             ModelState.Clear();
             ViewData["ActiveAuthView"] = "register";
             ViewData["ShowRegistrationCode"] = true;
@@ -371,6 +422,20 @@ namespace Inner_Tide.Controllers {
                 return StatusCode(statusCode, new { errors });
             }
 
+            return View("Index", model);
+        }
+
+        private IActionResult LoginFailure(AccountViewModel model) {
+            if (IsAjaxRequest()) {
+                var errors = ModelState
+                    .Where(entry => entry.Value?.Errors.Count > 0)
+                    .ToDictionary(
+                        entry => entry.Key,
+                        entry => entry.Value!.Errors.Select(error => error.ErrorMessage).ToArray());
+                return BadRequest(new { errors });
+            }
+
+            ViewData["ActiveAuthView"] = "login";
             return View("Index", model);
         }
 
@@ -580,8 +645,7 @@ namespace Inner_Tide.Controllers {
             ModelState.Remove("Register.ConfirmPassword");
 
             if (!ModelState.IsValid) {
-                ViewData["ActiveAuthView"] = "login";
-                return View("Index", model);
+                return LoginFailure(model);
             }
 
             var foundUser = await userManager.FindByEmailAsync(user.EmailOrUserName);
@@ -592,8 +656,7 @@ namespace Inner_Tide.Controllers {
 
             if (foundUser == null) {
                 ModelState.AddModelError("", "UserName/Email or Password is Incorrect");
-                ViewData["ActiveAuthView"] = "login";
-                return View("Index", model);
+                return LoginFailure(model);
             }
 
             var result = await signInManager.PasswordSignInAsync(foundUser.UserName, user.Password, user.RememberMe, false);
@@ -615,18 +678,29 @@ namespace Inner_Tide.Controllers {
                     await _context.SaveChangesAsync();
                 }
 
-                return !foundUser.FirstTimeLogin
-                    ? RedirectToAction(nameof(Welcome))
+                var transitionToWelcome = !foundUser.FirstTimeLogin;
+                var redirectUrl = transitionToWelcome
+                    ? Url.Action(nameof(Welcome), new { authTransition = true })
+                    : Url.Action("Index", "Home");
+                if (IsAjaxRequest()) {
+                    return Json(new {
+                        success = true,
+                        transitionToWelcome,
+                        redirectUrl
+                    });
+                }
+
+                return transitionToWelcome
+                    ? RedirectToAction(nameof(Welcome), new { authTransition = true })
                     : RedirectToAction("Index", "Home");
             } else {
                 ModelState.AddModelError("Login.Password", "Email or Password is Incorrect");
-                ViewData["ActiveAuthView"] = "login";
-                return View("Index", model);
+                return LoginFailure(model);
             }
 
         }
 
-        public async Task<IActionResult> Welcome(bool setupRequired = false) {
+        public async Task<IActionResult> Welcome(bool setupRequired = false, bool authTransition = false) {
             if (User.Identity?.IsAuthenticated != true) {
                 return RedirectToAction(nameof(Index));
             }
@@ -642,6 +716,7 @@ namespace Inner_Tide.Controllers {
 
             ViewData["UserName"] = user.UserName;
             ViewData["SetupQuizRequired"] = setupRequired;
+            ViewData["AuthTransitionArrival"] = authTransition;
             return View();
         }
 
@@ -816,7 +891,6 @@ namespace Inner_Tide.Controllers {
                 _context.UserCategoryValues.Add(userCategoryValues);
             }
 
-            var results = new List<SetupQuizCategoryProgress>();
             foreach (var category in categoryDefinitions) {
                 var categoryAnswers = quizQuestions
                     .Where(answer => category.Tags.Contains(answer.Question!.CategoryTag.Trim(), StringComparer.OrdinalIgnoreCase))
@@ -826,9 +900,6 @@ namespace Inner_Tide.Controllers {
                     : (int)Math.Round(categoryAnswers.Sum(answer => answer.AnswerValue) * 100d / (5 * categoryAnswers.Count), MidpointRounding.AwayFromZero);
 
                 category.SetValue(userCategoryValues, percentage);
-                if (categoryAnswers.Count > 0) {
-                    results.Add(new SetupQuizCategoryProgress { Name = category.Name, Percentage = percentage });
-                }
             }
 
             await using var transaction = await _context.Database.BeginTransactionAsync();
@@ -842,13 +913,7 @@ namespace Inner_Tide.Controllers {
 
             await transaction.CommitAsync();
 
-            var strongestCategory = results.OrderByDescending(category => category.Percentage).First();
-            var focusCategory = results.OrderBy(category => category.Percentage).First();
-            return View("SetupQuizResults", new SetupQuizResultsViewModel {
-                Categories = results,
-                StrongestCategory = strongestCategory.Name,
-                FocusCategory = focusCategory.Name
-            });
+            return RedirectToAction(nameof(MyInnerTide));
         }
 
         [HttpGet]
@@ -905,7 +970,7 @@ namespace Inner_Tide.Controllers {
 
         public async Task<IActionResult> Logout() {
             await signInManager.SignOutAsync();
-            return RedirectToAction("Index", "Home");
+            return RedirectToAction(nameof(Index), new { resetAudioVolumes = "true" });
         }
 
         public IActionResult VerifyEmail() {
@@ -1768,7 +1833,10 @@ namespace Inner_Tide.Controllers {
 
             if (string.IsNullOrWhiteSpace(currentPassword) ||
                 !await userManager.CheckPasswordAsync(user, currentPassword)) {
-                return AccountSettingsFailure("Your current password is required to delete your account data.");
+                const string message = "Your current password is required to delete your account data.";
+                return IsAjaxRequest()
+                    ? BadRequest(new { success = false, message })
+                    : AccountSettingsFailure(message);
             }
 
             await using var transaction = await _context.Database.BeginTransactionAsync();
@@ -1777,12 +1845,21 @@ namespace Inner_Tide.Controllers {
 
             var deleteResult = await userManager.DeleteAsync(user);
             if (!deleteResult.Succeeded) {
-                return Conflict(string.Join(" ", deleteResult.Errors.Select(error => error.Description)));
+                var message = string.Join(" ", deleteResult.Errors.Select(error => error.Description));
+                return IsAjaxRequest()
+                    ? Conflict(new { success = false, message })
+                    : Conflict(message);
             }
 
             await transaction.CommitAsync();
             await signInManager.SignOutAsync();
-            return RedirectToAction(nameof(Index));
+            if (IsAjaxRequest()) {
+                var redirectUrl = Url.Action(nameof(Index), new { resetAudioVolumes = "true" })
+                    ?? throw new InvalidOperationException("The account deletion redirect URL could not be generated.");
+                return Json(new { success = true, redirectUrl });
+            }
+
+            return RedirectToAction(nameof(Index), new { resetAudioVolumes = "true" });
         }
 
         [HttpPost]

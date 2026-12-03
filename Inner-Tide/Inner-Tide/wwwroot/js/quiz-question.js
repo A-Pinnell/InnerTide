@@ -74,6 +74,8 @@ if (questionScreen) {
     let currentQuestion = 0;
     let questionAnimations = [];
     let fishAnswerIndex = null;
+    let autoCompleting = false;
+    let savingAnswer = false;
 
     function moveFishTo(answerIndex) {
         if (fishAnswerIndex !== null && answerIndex !== fishAnswerIndex) {
@@ -96,7 +98,7 @@ if (questionScreen) {
     function renderQuestion(animate = false) {
         questionNumber.textContent = String(currentQuestion + 1);
         questionPrompt.textContent = questions[currentQuestion];
-        nextButton.disabled = answers[currentQuestion] === null;
+        nextButton.disabled = autoCompleting || answers[currentQuestion] === null;
         questionAnimations.forEach(animation => animation.cancel());
         questionAnimations = [];
         if (animate) {
@@ -113,7 +115,7 @@ if (questionScreen) {
             const selected = button.dataset.answer === answers[currentQuestion];
             button.classList.toggle("is-selected", selected);
         });
-        if (previousButton) previousButton.disabled = currentQuestion === 0;
+        if (previousButton) previousButton.disabled = autoCompleting || currentQuestion === 0;
 
         if (answers[currentQuestion] !== null) {
             moveFishTo(Number(answers[currentQuestion]));
@@ -163,10 +165,7 @@ if (questionScreen) {
             updateQuizProgress(questions.length);
             if (isSetupQuiz && setupQuizForm && setupQuizCompleted) {
                 setupQuizCompleted.value = "true";
-                window.setTimeout(
-                    () => setupQuizForm.requestSubmit(),
-                    1000
-                );
+                setupQuizForm.requestSubmit();
                 return;
             }
 
@@ -179,11 +178,12 @@ if (questionScreen) {
         }
         updateQuizProgress(currentQuestion + 1);
         currentQuestion += 1;
-        renderQuestion(true);
+        renderQuestion(!autoCompleting);
     }
 
     answerButtons.forEach(button => {
         button.addEventListener("click", () => {
+            if (autoCompleting) return;
             const answerIndex = Number(button.dataset.answer);
             if (!Number.isInteger(answerIndex) || !answerButtons[answerIndex]) {
                 throw new RangeError(`Unknown quiz answer index: ${button.dataset.answer}`);
@@ -199,14 +199,15 @@ if (questionScreen) {
     });
 
     previousButton?.addEventListener("click", () => {
-        if (currentQuestion === 0) return;
+        if (autoCompleting || currentQuestion === 0) return;
         playQuizArrowSound("left");
         currentQuestion -= 1;
         renderQuestion(true);
     });
 
-    nextButton.addEventListener("click", async () => {
-        if (answers[currentQuestion] === null) return;
+    async function saveCurrentAnswer() {
+        if (answers[currentQuestion] === null || savingAnswer) return false;
+        savingAnswer = true;
         playQuizArrowSound("right");
 
         nextButton.disabled = true;
@@ -240,12 +241,54 @@ if (questionScreen) {
             }
 
             advanceQuestion(saveResult);
+            return true;
         } catch (error) {
             console.error("Unable to save the quiz answer.", error);
             questionSaveError.hidden = false;
             nextButton.disabled = false;
-            return;
+            return false;
+        } finally {
+            savingAnswer = false;
         }
+    }
+
+    nextButton.addEventListener("click", () => {
+        if (!autoCompleting) void saveCurrentAnswer();
     });
+
+    window.autoCompleteCurrentQuiz = async function () {
+        if (autoCompleting || savingAnswer) {
+            throw new Error("Wait for the current quiz answer to finish before auto-completing.");
+        }
+
+        autoCompleting = true;
+        answerButtons.forEach(button => { button.disabled = true; });
+        if (previousButton) previousButton.disabled = true;
+        let completed = false;
+        try {
+            questionSaveError.hidden = true;
+            const remainingQuestions = questions.length - currentQuestion;
+            for (let index = 0; index < remainingQuestions; index += 1) {
+                answers[currentQuestion] = String(Math.floor(Math.random() * answerButtons.length));
+                renderQuestion();
+                if (!await saveCurrentAnswer()) return false;
+            }
+
+            completed = true;
+            return true;
+        } catch (error) {
+            console.error("Unable to auto-complete the quiz.", error);
+            questionSaveError.hidden = false;
+            throw error;
+        } finally {
+            if (!completed) {
+                autoCompleting = false;
+                answerButtons.forEach(button => { button.disabled = false; });
+                if (previousButton) previousButton.disabled = currentQuestion === 0;
+                nextButton.disabled = answers[currentQuestion] === null;
+            }
+        }
+    };
+
     renderQuestion();
 }

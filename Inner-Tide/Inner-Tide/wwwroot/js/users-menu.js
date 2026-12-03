@@ -1,4 +1,13 @@
 // Login page startup video, music, and authentication transitions.
+function publishDevelopmentRegistrationCode(code) {
+    if (typeof code !== "string" || !/^\d{4}$/.test(code)) return;
+
+    window.innerTideDeveloperRegistrationCode = code;
+    window.dispatchEvent(new CustomEvent("innerTide:registration-code-sent", {
+        detail: { code }
+    }));
+}
+
 if (
     document.querySelector("#startup-video") &&
     document.querySelector("#startup-video-player") &&
@@ -8,6 +17,22 @@ if (
     document.querySelector("#loginContainer")
 ) {
     const loginMusic = registerAudioPlayer(document.querySelector("#login-music"), "music");
+    let authEntranceTimeout;
+
+    function completeAuthEntrance() {
+        window.clearTimeout(authEntranceTimeout);
+        document.body.classList.add("auth-entry-complete");
+    }
+
+    function startAuthEntrance() {
+        if (
+            document.body.classList.contains("auth-error-page") ||
+            document.body.classList.contains("auth-entry-complete")
+        ) return;
+
+        document.body.classList.add("auth-entry-transition");
+        authEntranceTimeout = window.setTimeout(completeAuthEntrance, 1300);
+    }
 
     function startLoginMusic() {
         if (!startupSequenceFinished) return;
@@ -90,6 +115,7 @@ if (
             startupVideoOverlay.classList.add("is-finished");
             window.setTimeout(() => startupVideoOverlay.remove(), 450);
             startLoginMusic();
+            startAuthEntrance();
             return;
         }
 
@@ -122,6 +148,7 @@ if (
         startupVideoPlayer.removeAttribute("src");
         startupVideoOverlay.remove();
         startLoginMusic();
+        startAuthEntrance();
     } else {
         playStartupVideo();
     }
@@ -131,14 +158,48 @@ if (
         register: document.querySelector("#registerContainer"),
         login: document.querySelector("#loginContainer")
     };
+    const usersPromo = document.querySelector(".users-promo");
     let authTransitionTimeout;
     let authEnterTimeout;
+
+    function transitionAuthPageToWelcome() {
+        const activeView = Object.values(authViews).find(view => !view.hidden);
+        const fieldset = activeView?.querySelector("fieldset");
+        if (!(fieldset instanceof HTMLFieldSetElement) || !(usersPromo instanceof HTMLElement)) {
+            throw new Error("The auth-to-welcome transition requires the active fieldset and promo panel.");
+        }
+
+        return new Promise(resolve => {
+            const pendingAnimations = new Map([
+                [fieldset, "auth-fieldset-exit"],
+                [usersPromo, "auth-promo-exit"]
+            ]);
+            const finish = () => {
+                document.body.removeEventListener("animationend", onAnimationEnd);
+                window.clearTimeout(fallbackTimeout);
+                resolve();
+            };
+            const onAnimationEnd = event => {
+                if (pendingAnimations.get(event.target) !== event.animationName) return;
+                pendingAnimations.delete(event.target);
+                if (pendingAnimations.size === 0) finish();
+            };
+
+            document.body.addEventListener("animationend", onAnimationEnd);
+            const fallbackTimeout = window.setTimeout(finish, 1200);
+            document.body.classList.add("auth-leaving-to-welcome");
+        });
+    }
+    window.transitionAuthPageToWelcome = transitionAuthPageToWelcome;
 
     function setAuthPanelHeight(view) {
         authPanel.style.height = `${view.scrollHeight}px`;
     }
 
     function clearAuthErrors() {
+        if (document.body.classList.contains("auth-error-page")) {
+            completeAuthEntrance();
+        }
         authPanel.querySelectorAll(".auth-error").forEach(error => error.replaceChildren());
         authPanel.querySelectorAll(".field-validation-error").forEach(error => {
             error.classList.remove("field-validation-error");
@@ -205,6 +266,7 @@ if (
             ) {
                 throw new Error("The registration response did not contain a verification challenge.");
             }
+            publishDevelopmentRegistrationCode(result.developmentCode);
 
             const registrationCodeDialog = document.querySelector("#registrationCodeDialog");
             const registrationCodeInput = registrationCodeDialog?.querySelector("#registrationCode");
@@ -263,12 +325,43 @@ if (
         document.body.classList.add("auth-error-page");
     }
 
-    loginForm?.addEventListener("submit", event => {
+    function showLoginErrors(errors) {
+        clearAuthErrors();
+        let displayedError = false;
+
+        for (const [field, messages] of Object.entries(errors ?? {})) {
+            const errorElement = Array.from(loginForm.querySelectorAll("[data-valmsg-for]"))
+                .find(element => element.dataset.valmsgFor === field);
+            if (!errorElement) continue;
+
+            errorElement.textContent = Array.isArray(messages) ? messages.join(" ") : String(messages);
+            errorElement.classList.remove("field-validation-valid");
+            errorElement.classList.add("field-validation-error");
+            const input = Array.from(loginForm.elements).find(element => element.name === field);
+            input?.classList.add("input-validation-error");
+            displayedError = true;
+        }
+
+        if (!displayedError) {
+            const errorElement = Array.from(loginForm.querySelectorAll("[data-valmsg-for]"))
+                .find(element => element.dataset.valmsgFor === "Login.Password");
+            if (errorElement) {
+                errorElement.textContent = "Email or Password is Incorrect";
+                errorElement.classList.remove("field-validation-valid");
+                errorElement.classList.add("field-validation-error");
+            }
+        }
+
+        document.body.classList.add("auth-error-page");
+    }
+
+    loginForm?.addEventListener("submit", async event => {
+        event.preventDefault();
         if (loginSubmitButton?.disabled) {
-            event.preventDefault();
             return;
         }
 
+        if (!loginForm.reportValidity()) return;
         if (!loginSubmitButton || !loginProcessingOverlay) {
             throw new Error("The login form requires a submit button and processing overlay.");
         }
@@ -276,6 +369,44 @@ if (
         playElementsTransitionSound("out");
         loginSubmitButton.disabled = true;
         loginProcessingOverlay.hidden = false;
+        let navigationStarted = false;
+        try {
+            const response = await fetch(loginForm.action, {
+                method: loginForm.method.toUpperCase(),
+                headers: {
+                    "Accept": "application/json",
+                    "X-Requested-With": "XMLHttpRequest"
+                },
+                body: new FormData(loginForm),
+                credentials: "same-origin"
+            });
+            const result = await response.json();
+
+            if (!response.ok) {
+                showLoginErrors(result.errors);
+                return;
+            }
+            if (result.success !== true || typeof result.redirectUrl !== "string") {
+                throw new Error("The login response did not contain a destination.");
+            }
+
+            if (result.transitionToWelcome === true) {
+                loginProcessingOverlay.hidden = true;
+                await transitionAuthPageToWelcome();
+            }
+            navigationStarted = true;
+            window.location.assign(result.redirectUrl);
+        } catch (error) {
+            console.error("Could not sign in.", error);
+            showLoginErrors({
+                "Login.Password": ["We couldn't sign you in. Check your connection and try again."]
+            });
+        } finally {
+            if (!navigationStarted) {
+                loginSubmitButton.disabled = false;
+                loginProcessingOverlay.hidden = true;
+            }
+        }
     });
 
     document.querySelectorAll("[data-auth-view]").forEach(link => {
@@ -361,14 +492,70 @@ function startRegistrationResendCountdown(dialog) {
 const registrationCodeDialog = document.querySelector("#registrationCodeDialog");
 if (registrationCodeDialog) {
     const registrationCodeInput = registrationCodeDialog.querySelector("#registrationCode");
+    const registrationCodeForm = registrationCodeDialog.querySelector(".registration-code-form");
+    const registrationCodeError = registrationCodeDialog.querySelector("[data-registration-code-error]");
     const closeRegistrationCodeButton = registrationCodeDialog.querySelector("[data-close-registration-code]");
     const resendCodeForm = registrationCodeDialog.querySelector(".registration-code-resend-form");
     const resendCodeButton = registrationCodeDialog.querySelector("[data-resend-code]");
     const resendStatus = registrationCodeDialog.querySelector("[data-resend-status]");
 
+    publishDevelopmentRegistrationCode(registrationCodeDialog.dataset.developmentCode);
     closeRegistrationCodeButton?.addEventListener("click", () => registrationCodeDialog.close());
+    registrationCodeDialog.addEventListener("close", () => {
+        if (registrationCodeError) {
+            registrationCodeError.textContent = "";
+            registrationCodeError.hidden = true;
+        }
+    });
     registrationCodeInput?.addEventListener("input", () => {
         registrationCodeInput.value = registrationCodeInput.value.replace(/\D/g, "").slice(0, 4);
+    });
+
+    registrationCodeForm?.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (!registrationCodeForm.reportValidity()) return;
+
+        const verifyButton = registrationCodeForm.querySelector('button[type="submit"]');
+        if (!verifyButton || !registrationCodeError || !registrationCodeInput) {
+            throw new Error("The registration verification form is missing required controls.");
+        }
+
+        verifyButton.disabled = true;
+        registrationCodeError.hidden = true;
+        try {
+            const response = await fetch(registrationCodeForm.action, {
+                method: registrationCodeForm.method.toUpperCase(),
+                headers: {
+                    "Accept": "application/json",
+                    "X-Requested-With": "XMLHttpRequest"
+                },
+                body: new FormData(registrationCodeForm),
+                credentials: "same-origin"
+            });
+            const result = await response.json();
+
+            if (!response.ok) {
+                registrationCodeError.textContent = result.message || "That code could not be verified. Please try again.";
+                registrationCodeError.hidden = false;
+                registrationCodeInput.value = "";
+                registrationCodeInput.focus();
+                return;
+            }
+            if (result.success !== true || typeof result.redirectUrl !== "string") {
+                throw new Error("The registration verification response did not contain a destination.");
+            }
+
+            window.clearInterval(registrationResendTimer);
+            registrationCodeDialog.close();
+            await window.transitionAuthPageToWelcome();
+            window.location.assign(result.redirectUrl);
+        } catch (error) {
+            console.error("Could not verify the registration code.", error);
+            registrationCodeError.textContent = "We couldn't verify the code. Check your connection and try again.";
+            registrationCodeError.hidden = false;
+        } finally {
+            verifyButton.disabled = false;
+        }
     });
 
     resendCodeForm?.addEventListener("submit", async event => {
@@ -395,6 +582,7 @@ if (registrationCodeDialog) {
                 return;
             }
 
+            publishDevelopmentRegistrationCode(result.developmentCode);
             if (resendStatus) resendStatus.textContent = result.message;
         } catch (error) {
             console.error("Could not resend the account verification code.", error);

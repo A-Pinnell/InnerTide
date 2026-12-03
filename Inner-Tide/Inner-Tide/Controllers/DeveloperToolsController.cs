@@ -12,6 +12,7 @@ namespace Inner_Tide.Controllers {
     public class DeveloperToolsController : Controller {
         private readonly ApplicationDbContext _context;
         private readonly UserManager<User> _userManager;
+        private readonly SignInManager<User> _signInManager;
         private readonly HttpClient _httpClient;
         private readonly IWebHostEnvironment _environment;
         private readonly AquariumProgressLimitSettings _progressLimitSettings;
@@ -20,12 +21,14 @@ namespace Inner_Tide.Controllers {
         public DeveloperToolsController(
             ApplicationDbContext context,
             UserManager<User> userManager,
+            SignInManager<User> signInManager,
             HttpClient httpClient,
             IWebHostEnvironment environment,
             AquariumProgressLimitSettings progressLimitSettings,
             LevelRewardUnlockSettings levelRewardUnlockSettings) {
             _context = context;
             _userManager = userManager;
+            _signInManager = signInManager;
             _httpClient = httpClient;
             _environment = environment;
             _progressLimitSettings = progressLimitSettings;
@@ -38,6 +41,22 @@ namespace Inner_Tide.Controllers {
             return Json(new {
                 available,
                 disabled = available && _progressLimitSettings.IsDisabled
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResetToRegistration() {
+            if (!IsDeveloperEnvironment()) {
+                return NotFound();
+            }
+
+            await _signInManager.SignOutAsync();
+            return Ok(new {
+                redirectUrl = Url.Action("Index", "Users", new {
+                    skipStartupVideo = "true",
+                    resetAudioVolumes = "true"
+                })
             });
         }
 

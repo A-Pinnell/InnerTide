@@ -46,6 +46,10 @@ namespace Inner_Tide.Services {
         }
 
         private static bool IsOnboardingAction(string? controller, string? action) {
+            if (string.Equals(controller, "DeveloperTools", StringComparison.OrdinalIgnoreCase)) {
+                return string.Equals(action, "ResetToRegistration", StringComparison.OrdinalIgnoreCase);
+            }
+
             if (string.Equals(controller, "Users", StringComparison.OrdinalIgnoreCase)) {
                 return action?.ToUpperInvariant() is "WELCOME"
                     or "CHOOSESETUP"

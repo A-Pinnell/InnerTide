@@ -10,6 +10,7 @@
     var registrationCodeEmail = ViewData["RegistrationCodeEmail"] as string ?? "";
     var registrationCodeChallengeId = ViewData["RegistrationCodeChallengeId"] as string ?? "";
     var registrationCodeError = ViewData["RegistrationCodeError"] as string;
+    var developmentRegistrationCode = ViewData["DevelopmentRegistrationCode"] as string ?? "";
 }
 
 <body class="users-page @((hasAuthErrors || showRegistrationCode) ? "auth-error-page" : "")">
@@ -101,6 +102,7 @@
     <dialog id="registrationCodeDialog"
             class="registration-code-dialog"
             data-resend-cooldown-seconds="30"
+            data-development-code="@developmentRegistrationCode"
             data-open-on-load="@(showRegistrationCode ? "true" : "false")">
         <button class="registration-code-close" type="button" data-close-registration-code aria-label="Close verification dialog">
             <img src="../img/close_icon.png" alt="">
@@ -110,9 +112,8 @@
             <p class="registration-code-message">
                 We sent a 4-digit code to <strong>@registrationCodeEmail</strong>. Enter it below to finish creating your account.
             </p>
-            @if (!string.IsNullOrWhiteSpace(registrationCodeError)) {
-                <p class="registration-code-error">@registrationCodeError</p>
-            }
+            <p class="registration-code-error" data-registration-code-error role="alert"
+               hidden="@(string.IsNullOrWhiteSpace(registrationCodeError) ? "hidden" : null)">@registrationCodeError</p>
             <form asp-controller="Users" asp-action="VerifyRegistrationCode" method="post" class="registration-code-form">
                 <input type="hidden" name="challengeId" value="@registrationCodeChallengeId">
                 <label for="registrationCode">Verification code</label>
@@ -142,5 +143,8 @@
     <div class="login-processing-overlay" id="loginProcessingOverlay" hidden>
         <img src="~/img/loading.gif" alt="Logging in">
     </div>
+    <environment include="Development">
+        @await Html.PartialAsync("_DeveloperTools")
+    </environment>
 </body>
 <audio id="login-music" src="../music/Login.mp3" loop preload="auto"></audio>

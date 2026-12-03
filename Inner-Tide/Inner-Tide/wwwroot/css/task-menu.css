@@ -420,12 +420,15 @@ html.graphical-advanced body.question-page .question-background {
     top: 50%;
     left: 50%;
     display: grid;
-    width: min(440px, calc(100vw - 32px));
-    gap: 12px;
+    width: min(440px, calc(100vw - 24px));
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    gap: clamp(8px, 2.5vw, 12px);
     justify-items: center;
     margin: 0;
-    padding: clamp(24px, 6vw, 40px);
-    overflow: visible;
+    padding: clamp(18px, 5vw, 40px);
+    overflow-x: hidden;
+    overflow-y: auto;
     border: 3px solid #fff2aa;
     border-radius: 28px;
     background: linear-gradient(155deg, #fff5c8, #f8b9e8 45%, #9de9ed);
@@ -436,6 +439,8 @@ html.graphical-advanced body.question-page .question-background {
     transform: translate(-50%, -50%);
     isolation: isolate;
     animation: level-up-dialog-in .4s cubic-bezier(.16, 1, .3, 1) both;
+    box-sizing: border-box;
+    overscroll-behavior: contain;
 }
 
 .level-up-dialog::backdrop {
@@ -447,7 +452,7 @@ html.graphical-advanced body.question-page .question-background {
 .level-up-dialog h2 {
     margin: 0;
     color: #fff;
-    font: 900 clamp(34px, 8vw, 52px)/1 "Neuropolx", Arial, sans-serif;
+    font: 900 clamp(30px, 8vw, 52px)/1 "Aquino", "Neuropolx", Arial, sans-serif;
     letter-spacing: .04em;
     -webkit-text-stroke: 1px #e58b36;
     text-shadow: 0 4px 0 #e58b36, 0 7px 12px rgba(76, 49, 99, .28);
@@ -457,13 +462,13 @@ html.graphical-advanced body.question-page .question-background {
 .level-up-number,
 .level-up-reward-heading {
     margin: 0;
-    font: 800 20px/1.3 "Neuropolx", sans-serif;
+    font: 800 clamp(16px, 5vw, 20px)/1.3 "Neuropolx", sans-serif;
     animation: none;
 }
 
 .level-up-reward-heading {
     color: #81517e;
-    font-size: 15px;
+    font-size: clamp(12px, 3.8vw, 15px);
     letter-spacing: .14em;
     text-transform: uppercase;
 }
@@ -479,19 +484,27 @@ html.graphical-advanced body.question-page .question-background {
 
 .level-up-rewards li {
     display: flex;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
+    gap: clamp(8px, 2.5vw, 12px);
+    padding: clamp(8px, 3vw, 12px) clamp(10px, 4vw, 16px);
     border: 1px solid rgba(255,255,255,.82);
     border-radius: 16px;
     background: rgba(255,255,255,.56);
     font: 15px/1.35 "Neuropolx", sans-serif;
+    overflow-wrap: anywhere;
     animation: none;
 }
 
 .level-up-reward-copy {
     display: grid;
+    min-width: 0;
+    flex: 1;
     gap: 4px;
+    text-align: left;
+    overflow-wrap: anywhere;
 }
 
 .level-up-reward-fish-frame {
@@ -2966,6 +2979,7 @@ a.element-action:hover {
 }
 
 .task-regeneration-dialog {
+    position: relative;
     width: min(440px, calc(100vw - 32px));
     padding: 28px;
     border: 4px solid rgba(139, 82, 172, .9);
@@ -2993,6 +3007,83 @@ a.element-action:hover {
 .sign-out-dialog::backdrop {
     background: rgba(31, 19, 42, .65);
     backdrop-filter: blur(4px);
+}
+
+.account-exit-transition {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    place-items: center;
+    box-sizing: border-box;
+    margin: 0;
+    padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+    border: 0;
+    background: radial-gradient(ellipse at center, #12343a 0%, #071a20 72%);
+    color: #f3ffff;
+    font-family: inherit;
+    text-align: center;
+    opacity: 0;
+    transition: opacity .5s ease;
+}
+
+.account-exit-transition[open] {
+    display: grid;
+}
+
+.account-exit-transition:not([open]) {
+    display: none;
+}
+
+.account-exit-transition::backdrop {
+    background: rgba(7, 26, 32, 0);
+    transition: background .5s ease;
+}
+
+.account-exit-transition.is-visible {
+    opacity: 1;
+}
+
+.account-exit-transition.is-visible::backdrop {
+    background: rgba(7, 26, 32, .96);
+}
+
+.account-exit-transition h1 {
+    max-width: 720px;
+    margin: 0;
+    font-size: clamp(28px, 7vw, 56px);
+    line-height: 1.15;
+    text-wrap: balance;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity .45s ease .12s, transform .45s ease .12s;
+}
+
+.account-exit-transition.is-visible h1 {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.account-exit-transition.is-message-leaving h1 {
+    opacity: 0;
+    transform: translateY(-10px);
+    transition-delay: 0s;
+}
+
+.account-exit-transition.is-leaving {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .account-exit-transition,
+    .account-exit-transition h1,
+    .account-exit-transition::backdrop {
+        transition-duration: .01ms;
+        transition-delay: 0s;
+    }
 }
 
 .sign-out-dialog h2 {
@@ -3131,8 +3222,10 @@ a.element-action:hover {
 
 .task-regeneration-dialog h2 {
     margin: 0 0 8px;
+    padding: 8px 34px 0;
     color: #6a3e83;
-    font-size: 30px;
+    font: clamp(24px, 5vw, 30px)/1.2 "Aquino", "Neuropolx", sans-serif;
+    text-align: center;
 }
 
 .task-regeneration-dialog > p {
@@ -3144,8 +3237,7 @@ a.element-action:hover {
     gap: 10px;
 }
 
-.task-regeneration-choice,
-.task-regeneration-cancel {
+.task-regeneration-choice {
     min-height: 48px;
     padding: 10px 14px;
     border: 2px solid rgba(139, 82, 172, .65);
@@ -3155,6 +3247,44 @@ a.element-action:hover {
     font: inherit;
     cursor: pointer;
     transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+
+.task-regeneration-close {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: grid;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    padding: 5px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    transition: transform .18s ease, filter .18s ease;
+}
+
+.task-regeneration-close img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.task-regeneration-close:hover:not(:disabled) {
+    filter: brightness(1.12);
+    transform: scale(1.08);
+}
+
+.task-regeneration-close:focus-visible {
+    outline: 3px solid rgba(104, 168, 219, .8);
+    outline-offset: 3px;
+}
+
+.task-regeneration-close:disabled {
+    cursor: wait;
+    opacity: .65;
 }
 
 .task-regeneration-choice {
@@ -3216,38 +3346,28 @@ a.element-action:hover {
     object-fit: contain;
 }
 
-.task-regeneration-choice:hover:not(:disabled),
-.task-regeneration-cancel:hover:not(:disabled) {
+.task-regeneration-choice:hover:not(:disabled) {
     filter: brightness(1.04);
     box-shadow: 0 5px 12px rgba(90, 58, 112, .18);
     transform: translateY(-2px);
 }
 
-.task-regeneration-choice:active:not(:disabled),
-.task-regeneration-cancel:active:not(:disabled) {
+.task-regeneration-choice:active:not(:disabled) {
     transform: translateY(0) scale(.99);
 }
 
-.task-regeneration-choice:focus-visible,
-.task-regeneration-cancel:focus-visible {
+.task-regeneration-choice:focus-visible {
     outline: 3px solid rgba(104, 168, 219, .8);
     outline-offset: 3px;
 }
 
-.task-regeneration-choice:disabled,
-.task-regeneration-cancel:disabled {
+.task-regeneration-choice:disabled {
     cursor: wait;
     opacity: .65;
 }
 
 .task-regeneration-dialog .task-regeneration-status {
     margin-top: 14px;
-}
-
-.task-regeneration-cancel {
-    display: block;
-    min-width: 100px;
-    margin: 16px 0 0 auto;
 }
 
 .element-action span {
@@ -3862,7 +3982,8 @@ a.element-action:hover {
 }
 
 .aquarium-selector-title-prefix,
-.aquarium-selector-title-number {
+.aquarium-selector-title-number,
+#aquariumSelectorTitleCreate {
     color: transparent;
     background: var(--text-gradient);
     background-clip: text;

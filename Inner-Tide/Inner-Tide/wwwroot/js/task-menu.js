@@ -99,6 +99,35 @@ function stopAquariumListMusic(resumeTaskMenu = false) {
     }
 }
 
+let accountExitTransitionStarted = false;
+const accountExitDialog = document.querySelector("#accountExitTransition");
+const accountExitMessage = document.querySelector("#accountExitTransitionMessage");
+
+async function playAccountExitTransition(message, destination) {
+    if (!accountExitDialog || !accountExitMessage) {
+        throw new Error("The account exit transition requires its dialog and message.");
+    }
+    if (accountExitTransitionStarted) return;
+
+    const destinationUrl = new URL(destination, window.location.href);
+    if (destinationUrl.origin !== window.location.origin) {
+        throw new Error("The account exit destination must remain on this site.");
+    }
+
+    accountExitTransitionStarted = true;
+    accountExitMessage.textContent = message;
+    accountExitDialog.classList.remove("is-visible", "is-message-leaving", "is-leaving");
+    accountExitDialog.showModal();
+    window.requestAnimationFrame(() => accountExitDialog.classList.add("is-visible"));
+    await new Promise(resolve => window.setTimeout(resolve, 650));
+    await new Promise(resolve => window.setTimeout(resolve, 1200));
+    accountExitDialog.classList.add("is-message-leaving");
+    await new Promise(resolve => window.setTimeout(resolve, 450));
+    accountExitDialog.classList.add("is-leaving");
+    await new Promise(resolve => window.setTimeout(resolve, 500));
+    window.location.assign(destinationUrl.href);
+}
+
 const taskCategoryIcons = {
     sleep: "Sleep.png",
     hydration: "Hydration.png",
@@ -743,9 +772,59 @@ if (gameShell) {
     optionsPanel.querySelector("form")?.addEventListener("submit", () => {
         playElementsTransitionSound("out");
     });
-    document.querySelector("#deleteUserDataForm")?.addEventListener("submit", event => {
+    const deleteUserDataForm = document.querySelector("#deleteUserDataForm");
+    const deleteUserDataStatus = document.querySelector("#deleteUserDataStatus");
+    const deleteUserDataSubmit = deleteUserDataForm?.querySelector('button[type="submit"]');
+
+    deleteUserDataForm?.addEventListener("submit", async event => {
         if (!window.confirm("This permanently deletes your account and all its saved data. This cannot be undone. Continue?")) {
             event.preventDefault();
+            return;
+        }
+
+        event.preventDefault();
+        if (!deleteUserDataForm.reportValidity()) return;
+        if (!deleteUserDataStatus || !deleteUserDataSubmit) {
+            throw new Error("Account deletion requires its status message and submit button.");
+        }
+
+        deleteUserDataStatus.hidden = true;
+        deleteUserDataStatus.textContent = "";
+        deleteUserDataSubmit.disabled = true;
+        try {
+            const response = await fetch(deleteUserDataForm.action, {
+                method: deleteUserDataForm.method.toUpperCase(),
+                headers: {
+                    "Accept": "application/json",
+                    "X-Requested-With": "XMLHttpRequest"
+                },
+                body: new FormData(deleteUserDataForm),
+                credentials: "same-origin"
+            });
+            const responseText = await response.text();
+            let result;
+            try {
+                result = JSON.parse(responseText);
+            } catch {
+                throw new Error("Could not delete your account. Please try again.");
+            }
+            if (!response.ok || result.success !== true || typeof result.redirectUrl !== "string") {
+                throw new Error(result.message || "Could not delete your account.");
+            }
+
+            try {
+                await playAccountExitTransition("Thank you for riding the tide with us", result.redirectUrl);
+            } catch (error) {
+                console.error("Could not run the account deletion transition.", error);
+                window.location.assign(result.redirectUrl);
+            }
+        } catch (error) {
+            console.error("Could not delete the account.", error);
+            deleteUserDataStatus.textContent = error instanceof Error
+                ? error.message
+                : "Could not delete your account. Please try again.";
+            deleteUserDataStatus.hidden = false;
+            deleteUserDataSubmit.disabled = false;
         }
     });
     document.querySelector("#clearUserDataForm")?.addEventListener("submit", event => {
@@ -1786,6 +1865,20 @@ if (signOutButton && signOutDialog && cancelSignOutButton) {
     signOutDialog.addEventListener("close", () => {
         playElementsTransitionSound("out");
         signOutButton.focus({ preventScroll: true });
+    });
+
+    const signOutLink = signOutDialog.querySelector(".sign-out-confirm");
+    signOutLink?.addEventListener("click", event => {
+        if (event.defaultPrevented || event.button !== 0 ||
+            event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+        event.preventDefault();
+        const destination = signOutLink.href;
+        signOutDialog.close();
+        playAccountExitTransition("See you soon!", destination).catch(error => {
+            console.error("Could not run the sign-out transition.", error);
+            window.location.assign(destination);
+        });
     });
 }
 

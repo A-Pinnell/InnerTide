@@ -348,6 +348,7 @@
                             <span>Current Password (required to delete)</span>
                             <input type="password" name="currentPassword" autocomplete="current-password" required>
                         </label>
+                        <p class="account-settings-message error" id="deleteUserDataStatus" role="status" aria-live="polite" hidden></p>
                         <button class="options-back data-delete-button" type="submit">Permanently Delete My Account and Data</button>
                     </form>
                 </div>
@@ -398,6 +399,7 @@
                         </div>
                     </section>
                 </div>
+                <p class="profile-avatar-status" id="profileAvatarStatus" role="status" aria-live="polite"></p>
                 <footer class="profile-avatar-dialog-actions">
                     <button class="options-back" id="profileAvatarSave" type="button">Save profile image</button>
                 </footer>
@@ -642,6 +644,9 @@
     </button>
     <dialog class="task-regeneration-dialog" id="regenerateTasksDialog">
         <div class="task-regeneration-coin-layer" id="regenerateTasksCoinLayer"></div>
+        <button type="button" class="task-regeneration-close" id="regenerateTasksClose" aria-label="Close task refresh dialog">
+            <img src="img/close_icon.png" alt="">
+        </button>
         <h2 id="regenerateTasksHeading">Refresh tasks</h2>
         <p>Choose which task list to refresh. The coin amounts will refresh based on the selected period.</p>
         <div class="task-regeneration-options">
@@ -659,7 +664,6 @@
             </button>
         </div>
         <p id="regenerateTasksStatus" class="task-regeneration-status" hidden></p>
-        <button type="button" class="task-regeneration-cancel" id="regenerateTasksCancel">Cancel</button>
     </dialog>
     <dialog class="sign-out-dialog" id="signOutDialog" aria-labelledby="signOutHeading" aria-describedby="signOutMessage">
         <h2 id="signOutHeading">Are you sure you want to sign out?</h2>
@@ -668,5 +672,8 @@
             <button class="sign-out-cancel" id="cancelSignOutButton" type="button" autofocus>Cancel</button>
             <a class="sign-out-confirm" asp-controller="Users" asp-action="Logout">Sign out</a>
         </div>
+    </dialog>
+    <dialog class="account-exit-transition" id="accountExitTransition" aria-labelledby="accountExitTransitionMessage">
+        <h1 id="accountExitTransitionMessage"></h1>
     </dialog>
 </body>

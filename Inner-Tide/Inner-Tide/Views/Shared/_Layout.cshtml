@@ -6,6 +6,10 @@
         <title>@ViewData["Title"] - Inner Tide</title>
         <script>
             document.documentElement.classList.add("page-assets-loading");
+            if (new URLSearchParams(window.location.search).get("resetAudioVolumes") === "true") {
+                localStorage.removeItem("innerTide.musicVolume");
+                localStorage.removeItem("innerTide.sfxVolume");
+            }
             const letterboxDeviceQuery = window.matchMedia(
                 "(max-width: 768px), (max-height: 600px) and (orientation: landscape)"
             );

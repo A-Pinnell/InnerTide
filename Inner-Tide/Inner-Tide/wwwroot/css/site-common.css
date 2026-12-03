@@ -300,6 +300,13 @@ html.page-assets-loading:has(body.question-page)::after {
     display: none;
 }
 
+html.page-assets-loading:has(body.users-page)::before,
+html.page-assets-ready:has(body.users-page)::before,
+html.page-assets-loading:has(body.users-page)::after,
+html.page-assets-ready:has(body.users-page)::after {
+    display: none;
+}
+
 @keyframes page-loading-label {
     0%, 80% {
         opacity: 0;
