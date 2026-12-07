@@ -34,7 +34,7 @@ P4
 - Pearls can now be earned from tasks, additional quizzes, feeding fish, viewing fish information for the first time, and purchasing fish
 - Level-up and reward popups now appear when earning pearls in the quiz and aquarium menus
 
-P5 - Version 1.0
+P5 - Version 1.0.20261207.0611
 - Inner Tide has been ported to Android, with some exclusive features such as haptic feedback and other fun secrets
 - Responsiveness on all menus have been added
 - Added a letterbox scaling option, if you prefer a 1920x1080 view on your device
@@ -54,4 +54,7 @@ P5 - Version 1.0
 - Quiz question screens now adapt better to different screen sizes and match the selected quiz card color
 - Task and options menus have improved custom scrollbars pulled from the journal menu
 - Aquarium focus and journal screens have received usability and responsive layout improvements
+- The Tide Guide now explains the register/login, email verification, password reset, task, aquarium, and quiz pages
+- Registration now displays live password requirement checkboxes below the password field
+- Password requirements are enforced consistently during registration
 - Various visual improvements and bug fixes
