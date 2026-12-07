@@ -230,6 +230,32 @@ if (
     const loginProcessingOverlay = document.querySelector("#loginProcessingOverlay");
     const registerForm = document.querySelector("#registerContainer form");
     const registerSubmitButton = registerForm?.querySelector(".auth-submit");
+    const registerPasswordInput = registerForm?.querySelector('[name="Register.Password"]');
+    const passwordRequirementItems = registerForm
+        ? [...registerForm.querySelectorAll("[data-password-rule]")]
+        : [];
+
+    function updatePasswordRequirements() {
+        const password = registerPasswordInput?.value ?? "";
+        const requirements = {
+            length: password.length >= 6,
+            uppercase: /[A-Z]/.test(password),
+            lowercase: /[a-z]/.test(password),
+            digit: /\d/.test(password),
+            special: /[^A-Za-z0-9]/.test(password)
+        };
+
+        passwordRequirementItems.forEach(item => {
+            const met = requirements[item.dataset.passwordRule] === true;
+            const checkbox = item.querySelector('input[type="checkbox"]');
+            item.classList.toggle("is-met", met);
+            if (checkbox) checkbox.checked = met;
+        });
+    }
+
+    registerPasswordInput?.addEventListener("input", updatePasswordRequirements);
+    updatePasswordRequirements();
+
     registerForm?.addEventListener("submit", async event => {
         event.preventDefault();
 

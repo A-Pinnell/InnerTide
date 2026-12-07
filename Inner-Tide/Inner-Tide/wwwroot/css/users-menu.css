@@ -231,6 +231,58 @@ body.users-page.auth-leaving-to-welcome .users-promo {
         display: none;
     }
 
+    body.users-page .password-requirements {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px 10px;
+        margin: 7px 3px 0;
+        padding: 0;
+        list-style: none;
+        color: rgba(255, 255, 255, .78);
+        font-size: clamp(10px, .85vw, 13px);
+        line-height: 1.25;
+        text-align: left;
+    }
+
+        body.users-page .password-requirements li {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+
+        body.users-page .password-requirements input[type="checkbox"] {
+            flex: 0 0 13px;
+            width: 13px;
+            height: 13px;
+            margin: 0;
+            border: 1px solid rgba(255, 255, 255, .9);
+            border-radius: 3px;
+            appearance: none;
+            background: rgba(5, 5, 5, .35);
+            box-shadow: none;
+            cursor: default;
+            opacity: 1;
+        }
+
+        body.users-page .password-requirements input[type="checkbox"]:checked {
+            border-color: #72d9ff;
+            background: #168ed6;
+            box-shadow: 0 0 7px rgba(47, 183, 255, .8);
+        }
+
+        body.users-page .password-requirements input[type="checkbox"]:checked::before {
+            display: block;
+            content: "\2713";
+            color: #fff;
+            font: 700 11px/11px Arial, sans-serif;
+            text-align: center;
+        }
+
+        body.users-page .password-requirements li.is-met {
+            color: #fff;
+        }
+
     body.users-page .auth-options {
         display: flex;
         align-items: center;

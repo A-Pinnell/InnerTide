@@ -1,4 +1,4 @@
-﻿@model Inner_Tide.ViewModels.AccountViewModel
+@model Inner_Tide.ViewModels.AccountViewModel
 
 @{
     ViewData["Title"] = "Login & Register Page";
@@ -39,6 +39,28 @@
                             <label asp-for="Register.Password">Password</label>
                             <input asp-for="Register.Password" type="password" autocomplete="new-password" placeholder="Password">
                             <span asp-validation-for="Register.Password" class="auth-error"></span>
+                            <ul class="password-requirements">
+                                <li data-password-rule="length">
+                                    <input type="checkbox" tabindex="-1" disabled>
+                                    <span>At least 6 characters</span>
+                                </li>
+                                <li data-password-rule="uppercase">
+                                    <input type="checkbox" tabindex="-1" disabled>
+                                    <span>One uppercase letter</span>
+                                </li>
+                                <li data-password-rule="lowercase">
+                                    <input type="checkbox" tabindex="-1" disabled>
+                                    <span>One lowercase letter</span>
+                                </li>
+                                <li data-password-rule="digit">
+                                    <input type="checkbox" tabindex="-1" disabled>
+                                    <span>One number</span>
+                                </li>
+                                <li data-password-rule="special">
+                                    <input type="checkbox" tabindex="-1" disabled>
+                                    <span>One special character</span>
+                                </li>
+                            </ul>
                         </div>
 
                         <div class="auth-field auth-field-compact">
@@ -94,7 +116,7 @@
             <img src="../img/innertide_logo.png" alt="InnerTide">
         </footer>
 
-        <button class="users-help" type="button">
+        <button class="users-help help-button" type="button">
             <img src="../img/help_icon.png" alt="">
         </button>
     </main>
@@ -104,7 +126,7 @@
             data-resend-cooldown-seconds="30"
             data-development-code="@developmentRegistrationCode"
             data-open-on-load="@(showRegistrationCode ? "true" : "false")">
-        <button class="registration-code-close" type="button" data-close-registration-code aria-label="Close verification dialog">
+        <button class="registration-code-close" type="button" data-close-registration-code>
             <img src="../img/close_icon.png" alt="">
         </button>
         <div class="registration-code-content">
@@ -112,7 +134,7 @@
             <p class="registration-code-message">
                 We sent a 4-digit code to <strong>@registrationCodeEmail</strong>. Enter it below to finish creating your account.
             </p>
-            <p class="registration-code-error" data-registration-code-error role="alert"
+            <p class="registration-code-error" data-registration-code-error
                hidden="@(string.IsNullOrWhiteSpace(registrationCodeError) ? "hidden" : null)">@registrationCodeError</p>
             <form asp-controller="Users" asp-action="VerifyRegistrationCode" method="post" class="registration-code-form">
                 <input type="hidden" name="challengeId" value="@registrationCodeChallengeId">
@@ -132,7 +154,7 @@
             <form asp-controller="Users" asp-action="ResendRegistrationCode" method="post" class="registration-code-resend-form">
                 <input type="hidden" name="challengeId" value="@registrationCodeChallengeId">
                 <button class="registration-code-resend" type="submit" data-resend-code disabled>Resend code in 30s</button>
-                <p class="registration-code-resend-status" data-resend-status role="status" aria-live="polite"></p>
+                <p class="registration-code-resend-status" data-resend-status></p>
             </form>
         </div>
     </dialog>
@@ -143,8 +165,5 @@
     <div class="login-processing-overlay" id="loginProcessingOverlay" hidden>
         <img src="~/img/loading.gif" alt="Logging in">
     </div>
-    <environment include="Development">
-        @await Html.PartialAsync("_DeveloperTools")
-    </environment>
 </body>
 <audio id="login-music" src="../music/Login.mp3" loop preload="auto"></audio>

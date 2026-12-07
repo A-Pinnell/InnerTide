@@ -1,4 +1,4 @@
-﻿@using Inner_Tide.ViewModels;
+@using Inner_Tide.ViewModels;
 @model VerifyEmailViewModel;
 
 @{
@@ -19,7 +19,7 @@
                     <h1>Enter Verification Code</h1>
                     <p class="auth-instructions">If an account exists for <strong>@Model.Email</strong>, a 4-digit code has been sent to its email address.</p>
                     @if (!string.IsNullOrWhiteSpace(Model.StatusMessage)) {
-                        <p class="auth-error" role="status">@Model.StatusMessage</p>
+                        <p class="auth-error">@Model.StatusMessage</p>
                     }
                     <form asp-action="VerifyEmailCode" method="post">
                         @Html.AntiForgeryToken()
@@ -40,7 +40,7 @@
                 } else {
                     <h1>Verify Email</h1>
                     @if (!string.IsNullOrWhiteSpace(Model.StatusMessage)) {
-                        <p class="auth-error" role="status">@Model.StatusMessage</p>
+                        <p class="auth-error">@Model.StatusMessage</p>
                     }
                     <form asp-action="VerifyEmail" method="post">
                         @Html.AntiForgeryToken()
@@ -66,7 +66,7 @@
             <img src="~/img/innertide_logo.png" alt="InnerTide">
         </footer>
 
-        <button class="users-help" type="button">
+        <button class="users-help help-button" type="button">
             <img src="~/img/help_icon.png" alt="">
         </button>
     </main>

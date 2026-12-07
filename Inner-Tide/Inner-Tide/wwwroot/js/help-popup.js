@@ -21,6 +21,9 @@ window.initializeHelpPopup = function (popup) {
     window.setupCustomScrollbar(content, scrollbar, card, content, false, true);
 
     const pageSubtitles = {
+        "auth-login-register": "Login and Register",
+        "verify-email": "Verify Email",
+        "change-password": "Change Password",
         "aquarium-editor": "Aquarium Editor",
         "aquarium-actions": "Aquarium Actions",
         "aquarium-list": "Aquarium List",
@@ -31,6 +34,13 @@ window.initializeHelpPopup = function (popup) {
     };
 
     function getActivePage() {
+        if (document.body.classList.contains("users-page")) {
+            const resetHeading = document.querySelector(".auth-panel h1");
+            const heading = resetHeading?.textContent?.trim() ?? "";
+            if (/set new password|change password/i.test(heading)) return "change-password";
+            if (/verify email|verification code/i.test(heading)) return "verify-email";
+            return "auth-login-register";
+        }
         if (document.body.classList.contains("aquarium-page")) {
             if (document.body.classList.contains("editor-mode")) return "aquarium-editor";
             if (document.body.classList.contains("aquarium-feeding-mode")) return "aquarium-actions";

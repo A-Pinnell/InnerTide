@@ -1,4 +1,4 @@
-﻿@model Inner_Tide.ViewModels.SetupQuizResultsViewModel
+@model Inner_Tide.ViewModels.SetupQuizResultsViewModel
 
 @{
     var isMyInnerTide = ViewData["IsMyInnerTidePage"] is true;
@@ -85,7 +85,7 @@
                                         <span><i class="setup-results-legend-current"></i>Current</span>
                                     </div>
                                     <div class="setup-results-comparison-scroll" tabindex="0">
-                                        <svg id="inner-tide-category-y-axis" aria-hidden="true"></svg>
+                                        <svg id="inner-tide-category-y-axis"></svg>
                                         <svg id="inner-tide-category-comparison"></svg>
                                     </div>
                                 </section>
@@ -97,7 +97,7 @@
         </section>
         @if (isMyInnerTide) {
             <svg id="setupResultsScrollbar" class="setup-results-scrollbar" viewBox="0 0 100 100"
-                 preserveAspectRatio="none" aria-hidden="true">
+                 preserveAspectRatio="none">
                 <path class="task-scrollbar-hit-area"
                       d="M 0 0 C 55 0 100 2 100 4 L 100 96 C 100 98 55 100 0 100" />
                 <path class="task-scrollbar-track"

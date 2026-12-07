@@ -34,7 +34,7 @@
             </section>
             <section class="developer-tool-section" id="developerRegistrationCodeSection" hidden>
                 <h3>Registration</h3>
-                <p>Latest emailed verification code: <output id="developerRegistrationCode" aria-live="polite">No code sent yet.</output></p>
+                <p>Latest emailed verification code: <output id="developerRegistrationCode">No code sent yet.</output></p>
             </section>
             <section class="developer-tool-section" id="developerResetRegistrationSection" hidden>
                 <h3>Account</h3>
@@ -447,7 +447,7 @@
 </style>
 
 <script>
-    let DeveloperMode = 0;
+    let DeveloperMode = 1;
 
     (() => {
         const panel = document.querySelector("#developerTools");
@@ -525,6 +525,7 @@
         let aquariums = [];
         let inventoryLoaded = false;
         let typedCharacters = "";
+        let shortcutInputState = null;
         function setDeveloperStatus(message, isError = false) {
             status.textContent = message;
             status.classList.toggle("has-error", isError);
@@ -568,6 +569,7 @@
         function closeDeveloperTools() {
             if (panel.open) panel.close();
             typedCharacters = "";
+            shortcutInputState = null;
         }
 
         async function postDeveloperAction(url, body) {
@@ -860,14 +862,35 @@
                 return;
             }
 
-            if (!panel.open && !event.ctrlKey && !event.altKey && !event.metaKey &&
-                !(event.target instanceof HTMLElement && (
-                    event.target.isContentEditable ||
-                    ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName)
-                ))) {
+            if (!panel.open) {
                 if (/^[a-z]$/i.test(event.key)) {
+                    if (event.key.toLowerCase() === "d") {
+                        typedCharacters = "d";
+                        const target = event.target;
+                        shortcutInputState = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+                            ? {
+                                element: target,
+                                value: target.value,
+                                selectionStart: target.selectionStart,
+                                selectionEnd: target.selectionEnd
+                            }
+                            : null;
+                        return;
+                    }
+
                     typedCharacters = (typedCharacters + event.key.toLowerCase()).slice(-3);
                     if (typedCharacters === "dev") {
+                        if (shortcutInputState?.element === event.target) {
+                            const { element, value, selectionStart, selectionEnd } = shortcutInputState;
+                            if (element.value !== value) {
+                                element.value = value;
+                                element.dispatchEvent(new Event("input", { bubbles: true }));
+                            }
+                            if (selectionStart !== null && selectionEnd !== null) {
+                                element.setSelectionRange(selectionStart, selectionEnd);
+                            }
+                        }
+                        shortcutInputState = null;
                         panel.showModal();
                         document.querySelector("#developerCoinAmount").value = coinCount?.textContent.trim() || "0";
                         if (isRegistrationPage) {
@@ -881,9 +904,10 @@
                     }
                 } else {
                     typedCharacters = "";
+                    shortcutInputState = null;
                 }
             }
-        });
+        }, true);
 
         closeButton.addEventListener("click", closeDeveloperTools);
         panel.addEventListener("click", event => {

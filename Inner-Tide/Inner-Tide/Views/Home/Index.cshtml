@@ -1,4 +1,4 @@
-﻿@using Inner_Tide.Models
+@using Inner_Tide.Models
 @using Inner_Tide.Services
 @using Microsoft.AspNetCore.Identity
 @inject UserManager<User> UserManager
@@ -109,7 +109,7 @@
             <button class="round-button" id="settingsButton" type="button">
                 <img src="img/settings_icon.png" alt="">
             </button>
-            <button class="round-button" id="signOutButton" type="button" aria-label="Sign out">
+            <button class="round-button" id="signOutButton" type="button">
                 <img src="img/logout_icon.png" alt="">
             </button>
             <button class="round-button" id="creditsButton" type="button">
@@ -221,13 +221,13 @@
                     <button class="options-back" type="button" data-account-edit-dialog="emailEditDialog">Change Email Address</button>
                     <button class="options-back" type="button" data-account-edit-dialog="passwordEditDialog">Change Password</button>
                 </div>
-                <p class="account-settings-message success" id="accountEmailChangeStatus" role="status" aria-live="polite" hidden></p>
-                <dialog class="account-edit-dialog" id="passwordEditDialog" aria-labelledby="passwordEditHeading">
+                <p class="account-settings-message success" id="accountEmailChangeStatus" hidden></p>
+                <dialog class="account-edit-dialog" id="passwordEditDialog">
                     <form asp-controller="Users" asp-action="UpdateAccountPassword" method="post" id="accountPasswordChangeForm">
                         @Html.AntiForgeryToken()
                         <header>
                             <h2 id="passwordEditHeading">Change Password</h2>
-                            <button class="account-edit-close" type="button" aria-label="Close">
+                            <button class="account-edit-close" type="button">
                                 <img src="~/img/close_icon.png" alt="">
                             </button>
                         </header>
@@ -243,18 +243,18 @@
                             <span>Confirm new password</span>
                             <input type="password" name="ConfirmNewPassword" autocomplete="new-password" required>
                         </label>
-                        <p class="account-edit-message" id="accountPasswordChangeStatus" role="status" aria-live="polite"></p>
+                        <p class="account-edit-message" id="accountPasswordChangeStatus"></p>
                         <footer>
                             <button class="options-back" type="submit">Save Password</button>
                         </footer>
                     </form>
                 </dialog>
-                <dialog class="account-edit-dialog" id="usernameEditDialog" aria-labelledby="usernameEditHeading">
+                <dialog class="account-edit-dialog" id="usernameEditDialog">
                     <form asp-controller="Users" asp-action="UpdateAccountSettings" method="post">
                         @Html.AntiForgeryToken()
                         <header>
                             <h2 id="usernameEditHeading">Change Username</h2>
-                            <button class="account-edit-close" type="button" aria-label="Close">
+                            <button class="account-edit-close" type="button">
                                 <img src="~/img/close_icon.png" alt="">
                             </button>
                         </header>
@@ -275,12 +275,12 @@
                         </footer>
                     </form>
                 </dialog>
-                <dialog class="account-edit-dialog" id="emailEditDialog" aria-labelledby="emailEditHeading">
+                <dialog class="account-edit-dialog" id="emailEditDialog">
                     <form asp-controller="Users" asp-action="RequestEmailChangeCode" method="post">
                         @Html.AntiForgeryToken()
                         <header>
                             <h2 id="emailEditHeading">Change Email Address</h2>
-                            <button class="account-edit-close" type="button" aria-label="Close">
+                            <button class="account-edit-close" type="button">
                                 <img src="~/img/close_icon.png" alt="">
                             </button>
                         </header>
@@ -296,26 +296,24 @@
                             <span>Re-enter your password</span>
                             <input type="password" name="CurrentPassword" autocomplete="current-password" required>
                         </label>
-                        <p class="account-edit-message" data-email-change-request-status role="status" aria-live="polite"></p>
+                        <p class="account-edit-message" data-email-change-request-status></p>
                         <footer>
                             <button class="options-back" type="submit">Send Verification Code</button>
                         </footer>
                     </form>
                 </dialog>
-                <dialog class="account-email-verification-dialog" id="emailChangeVerificationDialog"
-                        aria-labelledby="emailChangeVerificationHeading" data-resend-cooldown-seconds="30">
-                    <button class="account-email-verification-close" type="button" data-close-email-verification aria-label="Close verification dialog">
+                <dialog class="account-email-verification-dialog" id="emailChangeVerificationDialog" data-resend-cooldown-seconds="30">
+                    <button class="account-email-verification-close" type="button" data-close-email-verification>
                         <img src="~/img/close_icon.png" alt="">
                     </button>
                     <div class="account-email-verification-content">
                         <h2 id="emailChangeVerificationHeading">Check your inbox</h2>
                         <p>We sent a 4-digit verification code to <strong id="emailChangeVerificationAddress"></strong>.</p>
-                        <p class="account-email-verification-status" data-email-verification-status role="status" aria-live="polite" hidden></p>
+                        <p class="account-email-verification-status" data-email-verification-status hidden></p>
                         <form asp-controller="Users" asp-action="VerifyEmailChangeCode" method="post" id="emailChangeVerificationForm">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="challengeId">
-                            <input id="emailChangeVerificationCode" name="code" type="text" inputmode="numeric"
-                                   aria-label="4-digit verification code" autocomplete="one-time-code"
+                            <input id="emailChangeVerificationCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
                                    maxlength="4" pattern="[0-9]{4}" placeholder="0000" required>
                             <button class="options-back" type="submit">Verify Email Address</button>
                         </form>
@@ -323,7 +321,7 @@
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="challengeId">
                             <button type="submit" data-email-resend disabled>Resend code in 30s</button>
-                            <p data-email-resend-status role="status" aria-live="polite"></p>
+                            <p data-email-resend-status></p>
                         </form>
                     </div>
                 </dialog>
@@ -348,7 +346,7 @@
                             <span>Current Password (required to delete)</span>
                             <input type="password" name="currentPassword" autocomplete="current-password" required>
                         </label>
-                        <p class="account-settings-message error" id="deleteUserDataStatus" role="status" aria-live="polite" hidden></p>
+                        <p class="account-settings-message error" id="deleteUserDataStatus" hidden></p>
                         <button class="options-back data-delete-button" type="submit">Permanently Delete My Account and Data</button>
                     </form>
                 </div>
@@ -399,7 +397,7 @@
                         </div>
                     </section>
                 </div>
-                <p class="profile-avatar-status" id="profileAvatarStatus" role="status" aria-live="polite"></p>
+                <p class="profile-avatar-status" id="profileAvatarStatus"></p>
                 <footer class="profile-avatar-dialog-actions">
                     <button class="options-back" id="profileAvatarSave" type="button">Save profile image</button>
                 </footer>
@@ -431,121 +429,121 @@
             <button class="options-back music-credits-open-button" id="musicCreditsButton" type="button">Music Credits</button>
         </section>
 
-        <dialog class="music-credits-dialog" id="musicCreditsDialog" aria-labelledby="musicCreditsHeading">
+        <dialog class="music-credits-dialog" id="musicCreditsDialog">
             <header class="music-credits-dialog-header">
                 <h2 id="musicCreditsHeading">Music Credits</h2>
-                <button class="music-credits-close" id="musicCreditsCloseButton" type="button" aria-label="Close music credits"><img src="img/close_icon.png" alt=""></button>
+                <button class="music-credits-close" id="musicCreditsCloseButton" type="button"><img src="img/close_icon.png" alt=""></button>
             </header>
             <ul class="music-credit-track-list">
                 <li class="music-credit-track">
                     <div class="music-credit-track-info"><strong>Underwater</strong><small>Music by leberch</small></div>
                     <div class="music-credit-track-controls">
-                        <button class="music-credit-play" type="button" aria-pressed="false"><span class="music-credit-play-icon" aria-hidden="true">▶</span></button>
+                        <button class="music-credit-play" type="button"><span class="music-credit-play-icon">▶</span></button>
                         <a class="music-credit-pixabay-link" href="https://pixabay.com/music/modern-classical-underwater-590441/" target="_blank" rel="noopener noreferrer">↗</a>
                     </div>
                     <audio class="music-credit-audio" src="/music/Aquarium_1.mp3" preload="none"></audio>
-                    <span class="music-credit-preview-status" aria-live="polite"></span>
-                    <span class="music-credit-progress" aria-hidden="true"><span></span></span>
+                    <span class="music-credit-preview-status"></span>
+                    <span class="music-credit-progress"><span></span></span>
                 </li>
                 <li class="music-credit-track">
                     <div class="music-credit-track-info"><strong>Ocean Diving Underwater Chill Music</strong><small>Music by JuliusH</small></div>
                     <div class="music-credit-track-controls">
-                        <button class="music-credit-play" type="button" aria-pressed="false"><span class="music-credit-play-icon" aria-hidden="true">▶</span></button>
+                        <button class="music-credit-play" type="button"><span class="music-credit-play-icon">▶</span></button>
                         <a class="music-credit-pixabay-link" href="https://pixabay.com/music/electronic-ocean-diving-underwater-chill-music-5457/" target="_blank" rel="noopener noreferrer">↗</a>
                     </div>
                     <audio class="music-credit-audio" src="/music/Aquarium_2.mp3" preload="none"></audio>
-                    <span class="music-credit-preview-status" aria-live="polite"></span>
-                    <span class="music-credit-progress" aria-hidden="true"><span></span></span>
+                    <span class="music-credit-preview-status"></span>
+                    <span class="music-credit-progress"><span></span></span>
                 </li>
                 <li class="music-credit-track">
                     <div class="music-credit-track-info"><strong>Wondrous Waters</strong><small>Music by 29811401</small></div>
                     <div class="music-credit-track-controls">
-                        <button class="music-credit-play" type="button" aria-pressed="false"><span class="music-credit-play-icon" aria-hidden="true">▶</span></button>
+                        <button class="music-credit-play" type="button"><span class="music-credit-play-icon">▶</span></button>
                         <a class="music-credit-pixabay-link" href="https://pixabay.com/music/ambient-wondrous-waters-119518/" target="_blank" rel="noopener noreferrer">↗</a>
                     </div>
                     <audio class="music-credit-audio" src="/music/Aquarium_3.mp3" preload="none"></audio>
-                    <span class="music-credit-preview-status" aria-live="polite"></span>
-                    <span class="music-credit-progress" aria-hidden="true"><span></span></span>
+                    <span class="music-credit-preview-status"></span>
+                    <span class="music-credit-progress"><span></span></span>
                 </li>
                 <li class="music-credit-track">
                     <div class="music-credit-track-info"><strong>Sea of Stars</strong><small>Music by PurrpleCat</small></div>
                     <div class="music-credit-track-controls">
-                        <button class="music-credit-play" type="button" aria-pressed="false"><span class="music-credit-play-icon" aria-hidden="true">▶</span></button>
+                        <button class="music-credit-play" type="button"><span class="music-credit-play-icon">▶</span></button>
                         <a class="music-credit-pixabay-link" href="https://pixabay.com/music/beats-sea-of-stars-625210/" target="_blank" rel="noopener noreferrer">↗</a>
                     </div>
                     <audio class="music-credit-audio" src="/music/Aquarium_4.mp3" preload="none"></audio>
-                    <span class="music-credit-preview-status" aria-live="polite"></span>
-                    <span class="music-credit-progress" aria-hidden="true"><span></span></span>
+                    <span class="music-credit-preview-status"></span>
+                    <span class="music-credit-progress"><span></span></span>
                 </li>
                 <li class="music-credit-track">
                     <div class="music-credit-track-info"><strong>Space Atmospheric Background</strong><small>Music by lvymusic</small></div>
                     <div class="music-credit-track-controls">
-                        <button class="music-credit-play" type="button" aria-pressed="false"><span class="music-credit-play-icon" aria-hidden="true">▶</span></button>
+                        <button class="music-credit-play" type="button"><span class="music-credit-play-icon">▶</span></button>
                         <a class="music-credit-pixabay-link" href="https://pixabay.com/music/ambient-space-atmospheric-background-124841/" target="_blank" rel="noopener noreferrer">↗</a>
                     </div>
                     <audio class="music-credit-audio" src="/music/Aquarium_5.mp3" preload="none"></audio>
-                    <span class="music-credit-preview-status" aria-live="polite"></span>
-                    <span class="music-credit-progress" aria-hidden="true"><span></span></span>
+                    <span class="music-credit-preview-status"></span>
+                    <span class="music-credit-progress"><span></span></span>
                 </li>
                 <li class="music-credit-track">
                     <div class="music-credit-track-info"><strong>Solo Piano 1 Main Menu</strong><small>Music by 53654806</small></div>
                     <div class="music-credit-track-controls">
-                        <button class="music-credit-play" type="button" aria-pressed="false"><span class="music-credit-play-icon" aria-hidden="true">▶</span></button>
+                        <button class="music-credit-play" type="button"><span class="music-credit-play-icon">▶</span></button>
                         <a class="music-credit-pixabay-link" href="https://pixabay.com/music/solo-piano-1-main-menu-449847/" target="_blank" rel="noopener noreferrer">↗</a>
                     </div>
                     <audio class="music-credit-audio" src="/music/taskMenu.mp3" preload="none"></audio>
-                    <span class="music-credit-preview-status" aria-live="polite"></span>
-                    <span class="music-credit-progress" aria-hidden="true"><span></span></span>
+                    <span class="music-credit-preview-status"></span>
+                    <span class="music-credit-progress"><span></span></span>
                 </li>
                 <li class="music-credit-track">
                     <div class="music-credit-track-info"><strong>Fast Food</strong><small>Music by Toucanmusic</small></div>
                     <div class="music-credit-track-controls">
-                        <button class="music-credit-play" type="button" aria-pressed="false"><span class="music-credit-play-icon" aria-hidden="true">▶</span></button>
+                        <button class="music-credit-play" type="button"><span class="music-credit-play-icon">▶</span></button>
                         <a class="music-credit-pixabay-link" href="https://pixabay.com/music/beats-fast-food-553318/" target="_blank" rel="noopener noreferrer">↗</a>
                     </div>
                     <audio class="music-credit-audio" src="/music/aquariumList.mp3" preload="none"></audio>
-                    <span class="music-credit-preview-status" aria-live="polite"></span>
-                    <span class="music-credit-progress" aria-hidden="true"><span></span></span>
+                    <span class="music-credit-preview-status"></span>
+                    <span class="music-credit-progress"><span></span></span>
                 </li>
                 <li class="music-credit-track">
                     <div class="music-credit-track-info"><strong>Relax Piano</strong><small>Music by AtlasAudio</small></div>
                     <div class="music-credit-track-controls">
-                        <button class="music-credit-play" type="button" aria-pressed="false"><span class="music-credit-play-icon" aria-hidden="true">▶</span></button>
+                        <button class="music-credit-play" type="button"><span class="music-credit-play-icon">▶</span></button>
                         <a class="music-credit-pixabay-link" href="https://pixabay.com/music/modern-classical-relax-piano-625733/" target="_blank" rel="noopener noreferrer">↗</a>
                     </div>
                     <audio class="music-credit-audio" src="/music/journal.mp3" preload="none"></audio>
-                    <span class="music-credit-preview-status" aria-live="polite"></span>
-                    <span class="music-credit-progress" aria-hidden="true"><span></span></span>
+                    <span class="music-credit-preview-status"></span>
+                    <span class="music-credit-progress"><span></span></span>
                 </li>
                 <li class="music-credit-track">
                     <div class="music-credit-track-info"><strong>Aqua Frutiger Aero Chillwave</strong><small>Music by 9JackJack8</small></div>
                     <div class="music-credit-track-controls">
-                        <button class="music-credit-play" type="button" aria-pressed="false"><span class="music-credit-play-icon" aria-hidden="true">▶</span></button>
+                        <button class="music-credit-play" type="button"><span class="music-credit-play-icon">▶</span></button>
                         <a class="music-credit-pixabay-link" href="https://pixabay.com/music/ambient-aqua-frutiger-aero-chillwave-532669/" target="_blank" rel="noopener noreferrer">↗</a>
                     </div>
                     <audio class="music-credit-audio" src="/music/Login.mp3" preload="none"></audio>
-                    <span class="music-credit-preview-status" aria-live="polite"></span>
-                    <span class="music-credit-progress" aria-hidden="true"><span></span></span>
+                    <span class="music-credit-preview-status"></span>
+                    <span class="music-credit-progress"><span></span></span>
                 </li>
                 <li class="music-credit-track">
                     <div class="music-credit-track-info"><strong>Funk No Copyright Music</strong><small>Music by moodmode</small></div>
                     <div class="music-credit-track-controls">
-                        <button class="music-credit-play" type="button" aria-pressed="false"><span class="music-credit-play-icon" aria-hidden="true">▶</span></button>
+                        <button class="music-credit-play" type="button"><span class="music-credit-play-icon">▶</span></button>
                         <a class="music-credit-pixabay-link" href="https://pixabay.com/music/funk-no-copyright-music-201745/" target="_blank" rel="noopener noreferrer">↗</a>
                     </div>
                     <audio class="music-credit-audio" src="/music/Welcome.mp3" preload="none"></audio>
-                    <span class="music-credit-preview-status" aria-live="polite"></span>
-                    <span class="music-credit-progress" aria-hidden="true"><span></span></span>
+                    <span class="music-credit-preview-status"></span>
+                    <span class="music-credit-progress"><span></span></span>
                 </li>
                 <li class="music-credit-track">
                     <div class="music-credit-track-info"><strong>Relaxing</strong><small>Music by Music_For_Videos</small></div>
                     <div class="music-credit-track-controls">
-                        <button class="music-credit-play" type="button" aria-pressed="false"><span class="music-credit-play-icon" aria-hidden="true">▶</span></button>
+                        <button class="music-credit-play" type="button"><span class="music-credit-play-icon">▶</span></button>
                         <a class="music-credit-pixabay-link" href="https://pixabay.com/music/modern-classical-relaxing-145038/" target="_blank" rel="noopener noreferrer">↗</a>
                     </div>
                     <audio class="music-credit-audio" src="/music/Completed.mp3" preload="none"></audio>
-                    <span class="music-credit-preview-status" aria-live="polite"></span>
-                    <span class="music-credit-progress" aria-hidden="true"><span></span></span>
+                    <span class="music-credit-preview-status"></span>
+                    <span class="music-credit-progress"><span></span></span>
                 </li>
             </ul>
         </dialog>
@@ -602,7 +600,6 @@
                 <feDisplacementMap in="SourceGraphic" in2="water-noise" scale="42" xChannelSelector="R" yChannelSelector="G" />
             </filter>
         </svg>
-        @await Html.PartialAsync("_DeveloperTools")
         @await Html.PartialAsync("_HelpPopup")
     </main>
     <section class="aquarium-selector" id="aquariumSelector" hidden inert>
@@ -644,7 +641,7 @@
     </button>
     <dialog class="task-regeneration-dialog" id="regenerateTasksDialog">
         <div class="task-regeneration-coin-layer" id="regenerateTasksCoinLayer"></div>
-        <button type="button" class="task-regeneration-close" id="regenerateTasksClose" aria-label="Close task refresh dialog">
+        <button type="button" class="task-regeneration-close" id="regenerateTasksClose">
             <img src="img/close_icon.png" alt="">
         </button>
         <h2 id="regenerateTasksHeading">Refresh tasks</h2>
@@ -665,7 +662,7 @@
         </div>
         <p id="regenerateTasksStatus" class="task-regeneration-status" hidden></p>
     </dialog>
-    <dialog class="sign-out-dialog" id="signOutDialog" aria-labelledby="signOutHeading" aria-describedby="signOutMessage">
+    <dialog class="sign-out-dialog" id="signOutDialog">
         <h2 id="signOutHeading">Are you sure you want to sign out?</h2>
         <p id="signOutMessage">Your fish will miss you!</p>
         <div class="sign-out-dialog-actions">
@@ -673,7 +670,7 @@
             <a class="sign-out-confirm" asp-controller="Users" asp-action="Logout">Sign out</a>
         </div>
     </dialog>
-    <dialog class="account-exit-transition" id="accountExitTransition" aria-labelledby="accountExitTransitionMessage">
+    <dialog class="account-exit-transition" id="accountExitTransition">
         <h1 id="accountExitTransitionMessage"></h1>
     </dialog>
 </body>

@@ -685,7 +685,6 @@ if (gameShell) {
 
         const updateButton = () => {
             const isPlaying = !audio.paused;
-            button.setAttribute("aria-pressed", String(isPlaying));
             playIcon.textContent = isPlaying ? "Ⅱ" : "▶";
             playLabel.textContent = isPlaying ? "Pause preview" : "30s preview";
         };

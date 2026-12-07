@@ -17,7 +17,7 @@
                     <p class="onboarding-description">Your saved app data has been cleared. Your account is unchanged. Let's start fresh.</p>
                 }
                 @if (setupQuizRequired) {
-                    <p class="onboarding-setup-required" role="alert">Complete the setup quiz before accessing other pages.</p>
+                    <p class="onboarding-setup-required">Complete the setup quiz before accessing other pages.</p>
                 }
                 <p class="onboarding-description">
                     Inner Tide helps you build a calmer, more mindful routine with small daily tasks and reflection.
@@ -66,7 +66,4 @@
             <img src="../img/innertide_logo.png" alt="InnerTide">
         </footer>
     </main>
-    <environment include="Development">
-        @await Html.PartialAsync("_DeveloperTools")
-    </environment>
 </body>
